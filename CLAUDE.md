@@ -3,10 +3,11 @@
 Instructions pour travailler dans `fluxio/` — la **librairie partagée** du monorepo
 `fitness-express`.
 
-`fluxio/` est un **sous-module git** (dépôt propre : `https://github.com/baveg/fluxio.git`,
-déclaré dans le `.gitmodules` de la racine). Il est consommé par trois applications du monorepo :
+`fluxio/` est un **sous-module git** (dépôt propre : `https://github.com/baveg/fluxio.git`, branche
+`main`, déclaré dans le `.gitmodules` de la racine). Il est consommé **en sources** par trois
+applications du monorepo :
 
-- `../front/` — SPA publique (Preact + Vite) ;
+- `../front/` — site public (Preact + Vite) ;
 - `../dashboard/` — backoffice d'administration (Preact + Vite) ;
 - `../api3/` — API v3 (Fastify + Node, TypeScript ESM).
 
@@ -17,39 +18,41 @@ chaînes, dates, couleurs, HTTP, DOM, stockage, logging). Elle contient **en plu
 couche réactive maison (`Flux<T>` + `flux*`) et une bibliothèque de composants Preact (`ui4`).
 
 Ce n'est **pas** un gestionnaire d'état concurrent de Redux/Zustand : `Flux<T>` est une cellule
-réactive minimale (liste d'écouteurs, `get`/`set`, `on(...)`, `pipe`) d'environ 440 lignes.
-Ne pas lui prêter des fonctionnalités qu'il n'a pas (pas de middleware, pas de devtools, pas de
-sélecteurs mémoïsés génériques).
+réactive (`get`/`set`, abonnements, quelques opérateurs dérivés) qui tient dans un fichier
+d'environ 440 lignes. Ne pas lui prêter des fonctionnalités qu'il n'a pas (pas de middleware, pas
+de devtools, pas de sélecteurs mémoïsés génériques).
 
 ## Structure du dépôt
 
 ```
 fluxio/
-├── package.json          # workspace npm privé, agrège les scripts de build
+├── package.json          # workspace npm privé (core, ui4), agrège les scripts de build
 ├── package-lock.json
-├── tsup.config.ts        # config tsup à la racine — inutilisée, il n'y a pas de src/ à la racine
-├── index.generator.sh    # régénère les barrels index.ts
+├── tsup.config.ts        # config tsup à la racine — morte, il n'y a pas de src/ à la racine
+├── index.generator.sh    # régénère les barrels index.ts — dangereux, voir « Scripts »
 ├── index.remover.sh      # supprime tous les barrels index.ts
-├── vite-env.d.ts
+├── vite-env.d.ts         # /// <reference types="vite/client" /> — aucun paquet ne l'inclut
 ├── .prettierrc
-├── .gitignore
-├── core/                 # @fluxio/core — utilitaires purs + Flux
+├── .vscode/              # seul extensions.json est versionné (recommande Prettier)
+├── README.md
+├── core/                 # @fluxio/core — utilitaires + Flux
 ├── ui4/                  # @fluxio/ui4 — composants et hooks Preact (DaisyUI 4)
 └── tests/                # scripts de démonstration manuels, PAS un paquet npm
 ```
 
 Il n'existe **que deux paquets npm** : `core` et `ui4` (`"workspaces": ["core", "ui4"]`). Le
 dossier `tests/` n'est ni un paquet, ni un workspace, ni une suite de tests exécutable — voir la
-section « Tests — état réel ».
+section « Tests et vérification ».
 
-À la racine de `fluxio/`, il n'y a **pas** de `tsconfig.json` : la configuration TypeScript vit
-dans `core/tsconfig.json` et `ui4/tsconfig.json`.
+À la racine de `fluxio/`, il n'y a **ni `tsconfig.json` ni `node_modules`** : la configuration
+TypeScript vit dans `core/tsconfig.json` et `ui4/tsconfig.json`.
 
 ## Paquets
 
 ### `core/` — `@fluxio/core`
 
-- **Zéro dépendance d'exécution.** Fonctionne aussi bien dans un navigateur que sous Node/Deno.
+- **Zéro dépendance d'exécution.** Fonctionne dans un navigateur comme sous Node : les accès à
+  `window`, `document`, `localStorage`, `indexedDB` ou `history` passent par `glb` et sont gardés.
 - `package.json` :
   - `exports` : `"."` → `./src/index.ts` et `"./*"` → `./src/*.ts`. Les consommateurs résolvent
     donc **les sources**, pas `dist/`.
@@ -58,18 +61,27 @@ dans `core/tsconfig.json` et `ui4/tsconfig.json`.
   - scripts : `build` (`tsup`), `dev` (`tsup --watch`).
 - `tsup.config.ts` : entrée `src/index.ts`, `esm` + `cjs`, `dts`, `clean`, `sourcemap`.
 - `tsconfig.json` : cible ES2020, `module ESNext`, `moduleResolution: bundler`, `strict`,
-  `jsx: react-jsx`, `jsxImportSource: preact`, `lib` ES2020 + DOM, `outDir: ./dist`.
+  `jsx: react-jsx`, `jsxImportSource: preact`, `lib` ES2020 + DOM, `rootDir: "."`,
+  `outDir: ./dist`. Son `include` (`**/*.ts`) ramasse aussi `test.flux.ts` et `tsup.config.ts`.
 
 ### `ui4/` — `@fluxio/ui4`
 
 - Composants et hooks **Preact** stylés avec les classes **DaisyUI 4** (la génération des classes
   est faite par Tailwind côté consommateur, voir plus bas).
 - `peerDependencies` : `preact ^10.0.0`. `dependencies` : `@fluxio/core: "*"`.
-- `exports` : `"."` → `./src/index.ts` **uniquement** — pas d'accès par sous-chemin depuis
-  l'extérieur, il faut importer depuis le barrel.
+- `exports` : `"."` → `./src/index.ts` uniquement. Ce champ n'est **lu par personne** dans le
+  monorepo : les consommateurs passent par des alias, et `front/` comme `dashboard/` déclarent
+  `@fluxio/ui4/*` dans leurs `paths`. Un import par sous-chemin marche donc en pratique, mais la
+  règle reste d'importer depuis `@fluxio/ui4`.
 - `tsup.config.ts` : comme `core`, plus `external: ['preact']`.
 - `tsconfig.json` : comme `core`, mais `rootDir: ".."` et
-  `paths: { "@fluxio/core/*": ["../core/src/*"] }`.
+  `paths: { "@fluxio/core/*": ["../core/src/*"] }` — **seuls les sous-chemins** de `@fluxio/core`
+  sont résolus, pas le barrel.
+- `src/global.d.ts` déclare les modules `*.css`. Six composants importent leur propre feuille
+  (`DataTable`, `Field`, `Modal`, `Portal`, `Progress`, `SelectInput`) : c'est le Vite du
+  consommateur qui la traite.
+- `src/index.css` (`@tailwind utilities` + utilitaire `.center`) n'est importé par aucun
+  consommateur.
 
 `ui4/src/index.ts` réexporte `./components`, `./hooks`, `./utils`.
 
@@ -82,67 +94,109 @@ dans `core/tsconfig.json` et `ui4/tsconfig.json`.
 |---|---|---|
 | `array/` | Opérations sur tableaux, avec index négatif/circulaire | `range`, `uniq`, `sortItems`, `normalizeIndex`, `moveIndex`, `setItem`, `sum` |
 | `async/` | Contrôle du temps et de l'exécution asynchrone | `debounce`, `throttle`, `sleep`, `defer`, `retry`, `withRetry`, `withTimeout`, `withCache`, `parallel`, `onInterval`, `onTimeout`, `combineOffs` |
-| `cast/` | Conversions tolérantes (ne jettent pas) | `toNumber`, `toBoolean`, `toDate`, `toArray`, `toString`, `toError`, `toDictionary`, `toVoid` |
-| `check/` | Gardes de type et assertions | `isString`, `isArray`, `isDictionaryOf`, `isUuid`, `isBetween`, `isEmpty`, `isType`, `must` (`mustExist`) |
+| `cast/` | Conversions tolérantes (ne jettent pas) | `toNumber`, `toBoolean`, `toDate`, `toArray`, `toString`, `toItem`, `toError`, `toDictionary`, `toVoid` |
+| `check/` | Gardes de type et assertions | `isString`, `isArray`, `isDictionaryOf`, `isUuid`, `isBetween`, `isEmpty`, `isType`, `must`, `mustExist`, `mustString` |
 | `color/` | Conversions et manipulations de couleurs | `toRgb`, `toHsl`, `toHexColor`, `addRgb`, `setHsl`, `mixcolor`, `invertColor`, `isLight`, `stringToColor` |
-| `date/` | Dates et durées (fichier unique `date.ts`) | `SECOND`, `MINUTE`, `getISOWeek`, `addWeek`, `startOfWeek`, `diffInDays`, `serverDate`, `formatDuration` |
-| `env/` | Détection d'environnement (fichier unique `env.ts`) | `envString`, `envInt`, `envBoolean` |
-| `error/` | Classes d'erreurs et arrêt contrôlé | `Err`, `die`, `NotImplemented`, `TimeoutError`, `TypeError` |
+| `date/` | Dates, durées, formats en français, heure serveur (fichier unique `date.ts`) | `SECOND`…`YEAR`, `getISOWeek`, `addWeek`, `startOfWeek`, `diffInDays`, `formatDate`, `formatDuration`, `serverDate`, `syncServerTime`, `timeOffset$` |
+| `env/` | Lecture typée de `process.env` (fichier unique `env.ts`) | `envString`, `envInt`, `envFloat`, `envBoolean`, `envJson` |
+| `error/` | Classes d'erreurs et arrêt contrôlé | `die`, `NotImplemented` (`notImplemented`), `TimeoutError`, `TypeError` (`typeError`) — `Err` existe mais est **hors barrel** |
 | `flux/` | **Cœur réactif** | `Flux`, `flux`, `pipe`, `isFlux`, `fluxStored`, `fluxCombine`, `fluxDictionary`, `fluxEvent`, `fluxProp`, `fluxTimer`, `fluxUnion`, `fluxUndefined`, `findFlux` |
-| `html/` | Helpers DOM et CSS-in-JS | `cls`, `createEl`, `setEl`, `onEvent`, `stopEvent`, `getElBounds`, `getInputValue`, `clipboard`, `overlay`, `Css` (`css.ts`), `style`, `responsive`, `browser` |
-| `logger/` | Logger à tags | `logger('tag')` (classe `Logger`), `setLog` |
-| `number/` | Nombres et vecteurs | `clamp`, `round`, `floor`, `rand`, `min`, `max`, `bit`, `distance`, `VECTOR2_ZERO`/`VECTOR4_ZERO` (`vector.ts`) |
-| `object/` | Objets et dictionnaires | `getPath`, `merge`, `deepClone`, `deepForEach`, `deepReplace`, `getChanges`, `isDeepEqual`, `getEntries`, `fromEntries`, `ioc`, `singleton`, `topCamelCase`/`deepCamelCase`/`snakeCase` |
+| `html/` | Helpers DOM, événements et CSS-in-JS | `cls`, `createEl`, `setEl`, `onEvent`, `onClickOutside`, `onElMove`, `stopEvent`, `getInputValue`, `clipboard`, `overlay`, `Css`/`clsx` (`css.ts`), `style`, `responsive`, `clearBrowser`/`reloadBrowser` (`browser.ts`) — `getElBounds` existe mais est **hors barrel** |
+| `logger/` | Logger à tags | `logger('tag')` (renvoie l'interface `Logger` : `d`/`i`/`w`/`e`), `log`, `setLog`, `logFun` |
+| `number/` | Nombres et vecteurs | `clamp`, `round`, `floor`, `rand`, `min`, `max`, `bit`, `distance`, `VECTOR2_ZERO`/`VECTOR4_ZERO`, `addVector` (`vector.ts`) |
+| `object/` | Objets et dictionnaires | `getPath`, `merge`, `deepClone`, `deepForEach`, `deepReplace`, `getChanges`, `isDeepEqual`, `getEntries`, `fromEntries`, `ioc`, `singleton`, `topCamelCase`/`deepCamelCase`/`topSnakeCase`/`deepSnakeCase` |
 | `req/` | **Client HTTP maison** (fetch + XHR, retry, cache, formData) | `req`, `reqFetch`, `reqXHR`, `reqBlob`, `reqCache`, `formData`, `ReqError`, `reqError` |
-| `storage/` | Accès stockage avec repli mémoire | `getStorage`, `jsonStorage`, `clearBrowser`, `reloadBrowser` |
-| `string/` | Chaînes et encodages | `tr`, `setTemplate`, `isSearched`, `cleanSearch`, `humanize`, `truncate`, `kebabCase`/`snakeCase`, `uuid`, `sha256`, `base64Url`, `jsonParse`/`jsonStringify`, `pad`, `removeAccents` |
-| `types/` | Types partagés (aucun code exécutable) | `Dictionary`, `Vector`, `Comp`-adjacents (`Callback`, `Listener`, `NextState`, `Unsubscribe`, `Writable`, `Check`, `Bit`, `Eq`, `Item`, `ListType`) |
-| `url/` | URL, paramètres et routage | `pathJoin`, `createUrl`, `getUrlParams`, `setUrlParams`, `urlParams$`, `urlSegments$`, `navTo`, `getExt`, `isOnLine$` |
+| `storage/` | Stockage clé/valeur asynchrone (`DataStore`) avec replis | `getStorage`, `jsonStorage` (localStorage), `dbStorage` (IndexedDB), `ramStorage`, `setStorageProvider`, `DEFAULT_STORAGE_PROVIDER` |
+| `string/` | Chaînes et encodages | `tr`, `setTemplate`, `isSearched`, `humanize`, `truncate`, `camelCase`/`kebabCase`/`snakeCase` (`cases.ts`), `uuid`, `sha256`, `base64Url`, `toJson`/`toJsonReplacer`/`jsonParse`/`jsonStringify`, `toCp1252`, `versionGte`, `pad`, `removeAccents` |
+| `types/` | Types partagés (aucun code exécutable) | `Dictionary`, `Item`, `Vector`/`Vector1`…`Vector9`, `Listener`, `NextState`, `SetState`, `Unsubscribe`, `Callback`, `Check`, `Bit`, `Eq`, `Writable` |
+| `url/` | URL, paramètres et routage | `pathJoin`, `createUrl`, `getUrlParams`, `setUrlParams`, `url$`, `urlParams$`, `urlSegments$`, `navTo`, `navBack`, `getExt`, `isOnLine$` |
 | `glb.ts` | Global cross-plateforme | `glb`, `G` (référence `globalThis`/`window`/`global`) |
+
+Le type `Comp` (contenu ou composant Preact) n'est pas dans `core/types/` : il vit dans
+`ui4/src/utils/comp.ts`.
+
+**Barrels incomplets.** `error/Err.ts` et `html/getElBounds.ts` ne sont pas réexportés par leur
+`index.ts`. Ils ne sont accessibles que par sous-chemin (`@fluxio/core/error/Err`,
+`@fluxio/core/html/getElBounds`) et servent en interne (`toError`, `onEvent`, `SelectInput`).
+
+**Effets de bord à l'import.** Importer le barrel (`from 'fluxio'`) n'est pas neutre :
+
+- `url/router.ts` s'abonne à `hashchange`/`popstate` et synchronise `url$` dès que `history` et
+  `location` existent (navigateur) ;
+- `date/date.ts` crée `timeOffset$ = fluxStored('timeOffset$', 0, …)`, ce qui instancie
+  `getStorage()` : IndexedDB dans un navigateur, et sous Node, faute d'`indexedDB` et de
+  `localStorage`, un stockage en mémoire ;
+- `date/date.ts` polyfille `Date.now` s'il est absent.
 
 ### `core/src/flux/` en détail
 
-`Flux.ts` définit `class Flux<T>` : `get()`, `set(next, force?)`, `on(listener)`, `onListeners`,
-`getError()`/`setError()`, `getter()`/`setter()`, `toJSON()`/`toString()`, et `isEqual` (`===`).
-`set` accepte une fonction de mise à jour et **n'émet rien si la valeur est identique**, sauf
-`force`. `Pipe` (même fichier) relie deux flux en mode pull ou push.
+`Flux.ts` définit `class Flux<T>` :
 
-`fluxStored` persiste sur `getStorage()` (IndexedDB par défaut) ou sur
-`jsonStorage('<clé>')` (localStorage) — c'est ce que `front/` et `dashboard/` utilisent pour
-`auth$`.
+- **état** : `get()`, `set(next, force?)`, `notify()`, `getError()`/`setError()`, `clear()`,
+  `getter()`/`setter()`, `toJSON()`/`toString()`, `key`. `set` accepte une fonction de mise à jour
+  et **n'émet rien si la valeur est identique** au sens de `isEqual` (`===`), sauf `force` ;
+- **abonnements** : `on(onValue?, onError?)` renvoie la fonction de désabonnement ; `onRepeat`,
+  `off`, `wait(filter?)` (attend une valeur qui passe `filter`, `isDefined` par défaut), et le
+  crochet `onListeners` ;
+- **dérivés** (renvoient un `Pipe`) : `pipe`, `map`, `mapAsync`, `filter`, `debounce`,
+  `throttle`, `delay`, `scan`.
+
+`Pipe` (même fichier) étend `Flux` et relie un flux à une source en mode pull ou push.
+`ReadonlyFlux<T>` retire les méthodes d'écriture. Fabriques : `flux(init)`, `pipe(...)` ; garde :
+`isFlux`.
+
+`findFlux(key, factory)` tient un **registre global** de flux par clé : même clé, même instance.
+
+`fluxStored(key, startValue, clean?, factory?, storage = getStorage())` :
+
+- passe par `findFlux` : **la clé est globale**. Un second appel avec la même clé renvoie
+  l'instance existante et **ignore** ses propres `startValue`, `clean`, `factory` et `storage` ;
+- le chargement est **asynchrone** : `get()` renvoie `startValue` tant que le stockage n'a pas
+  répondu, puis la valeur lue (passée par `clean`) ou, à défaut, celle de `factory` ;
+- l'écriture est différée (`throttle(100)`) et n'a lieu qu'après le chargement initial ;
+- stockage par défaut : `getStorage()` → `DEFAULT_STORAGE_PROVIDER`, soit IndexedDB, puis
+  `localStorage` (`jsonStorage`), puis la mémoire (`ramStorage`). `setStorageProvider` le remplace.
+
+`front/` et `dashboard/` passent `jsonStorage('auth')` (localStorage, préfixe `auth:`) pour
+`auth$`, `authStep$`, `authEmail$` et `authTmpPassword$` (`src/api/base.ts`).
 
 ## `ui4/src/`
 
-- `components/` — `Accordion`, `Anim`, `BackButton`, `Button`, `Calendar`, `Carrousel`,
-  `DataTable`, `ErrorToast`, `Field`, `Form`, `Grid`, `Iframe`, `Img`, `Loading`, `Modal`,
-  `PanZoom`, `Portal` (`openPortal`), `Progress`, `TabPanel`, `Toast` (`showToast`), `Tooltip`,
-  `Tr`, `UploadButton`, `Window`, plus `types`.
+- `components/` — exportés par le barrel : `Accordion`, `Anim`, `BackButton`, `Button`,
+  `Calendar`, `Carrousel`, `DataTable`, `ErrorToast`, `Field`, `Form`, `Grid`, `Iframe`, `Img`,
+  `Loading`, `Modal`, `PanZoom`, `Portal` (`openPortal`), `Progress`, `TabPanel`, `Toast`
+  (`showToast`), `Tooltip`, `Tr`, `UploadButton`, `Window`, plus `types`.
+- `components/` — **hors barrel** : `SelectInput` (liste déroulante avec recherche, utilisée en
+  interne par `Field`) et `Table` (`Table`, `TableHead`, `Row`, `Cell`…, importé nulle part).
+  `components/index.ts` commence par une ligne commentée `// export * from './fields';`.
 - `hooks/` — `useFlux` (+ `useFluxState`, `useFluxItem`, `useFluxMemo`), `useAsync`,
   `useAsyncEffect`, `usePromise`, `useInterval`, `useTimeout`, `useConstant`, `useCss`, `useOver`,
   `useIsVisible`, `useSingleton`, `useTr`, `useAnimState`.
-- `utils/` — `comp`, `getLangIcon`.
+- `utils/` — `comp` (type `Comp` + rendu d'un contenu ou d'un composant), `getLangIcon`.
 
 Les imports internes de `ui4` ciblent des **sous-chemins explicites** de `@fluxio/core`
-(`@fluxio/core/html/cls`, `@fluxio/core/flux/Flux`, …) plutôt que le barrel, pour garder un
-graphe de dépendances lisible.
+(`@fluxio/core/html/cls`, `@fluxio/core/flux/Flux`, …), jamais le barrel : c'est le seul format
+que résout `ui4/tsconfig.json`, et il garde un graphe de dépendances lisible.
 
 ## Comment les consommateurs importent fluxio
 
 **Aucun des trois consommateurs ne déclare `fluxio` dans ses `dependencies`.** Ils résolvent les
 **sources** via des alias, jamais via npm, et `fluxio/` n'a **pas de `node_modules` à lui** :
 c'est la cause structurelle des erreurs de résolution de `preact`/`lucide-preact` quand on
-type-check depuis les applications.
+type-check `ui4`, et la raison pour laquelle les fronts épinglent `preact` dans leur Vite.
 
-| Consommateur | Alias `fluxio` / `@fluxio/core` | Alias `@fluxio/ui4` | Autre |
+| Consommateur | `tsconfig.json` → `paths` | Alias du bundler | Particularités |
 |---|---|---|---|
-| `front/` | `../fluxio/core/src` (tsconfig `paths`) | `../fluxio/ui4/src` | `vite.config.ts` : `optimizeDeps.exclude` sur `fluxio`, `@fluxio/core`, `@fluxio/ui4`, et `server.fs.allow: ['..']` |
-| `dashboard/` | `../fluxio/core/src` (`paths` + `resolve.alias`) | `../fluxio/ui4/src` | `resolve.alias` épingle `preact`, `preact/jsx-dev-runtime` et `lucide-preact` sur `dashboard/node_modules` |
-| `api3/` | `../fluxio/core/src` (`paths` + alias esbuild) | non utilisé | `tsconfig.json` inclut `../fluxio/**/*` dans le type-check |
+| `front/` | `fluxio`, `@fluxio/core`, `@fluxio/core/*` → `../fluxio/core/src` ; `@fluxio/ui4`, `@fluxio/ui4/*` → `../fluxio/ui4/src` | `vite.config.ts` (`resolve.alias`) : mêmes cibles, plus `preact`, `preact/jsx-dev-runtime` et `lucide-preact` épinglés sur `front/node_modules` | `server.fs.allow: ['..']`, `optimizeDeps.exclude` sur `fluxio`, `@fluxio/core`, `@fluxio/ui4` |
+| `dashboard/` | mêmes noms plus `fluxio/*`, cibles en `…/src/index` | `vite.config.ts` : mêmes alias et même épinglage sur `dashboard/node_modules`, plus un alias `fluxio/ui` → `ui4/src` que rien n'utilise | — |
+| `api3/` | `fluxio`, `@fluxio/core` → `../fluxio/core/src` | `esbuild.config.ts` et `vitest.config.ts` : les deux mêmes alias | `include` contient `../fluxio/**/*` : le type-check d'`api3` ramasse **tout** `fluxio/`, `ui4` compris |
 
-`api3` n'utilise que `core`. Le nom `fluxio` (sans scope) et `@fluxio/core` sont **deux alias
-équivalents** vers les mêmes sources : `dashboard/` importe `from 'fluxio'`, `api3/` importe
-`from '@fluxio/core'`, `front/` utilise les deux. Respecter le style déjà en place dans le
-fichier que vous modifiez plutôt que de mélanger les deux dans un même fichier.
+`api3` n'utilise que `core`. `fluxio` (sans scope) et `@fluxio/core` sont **deux alias
+équivalents** vers les mêmes sources. `'fluxio'` est le style dominant dans les trois
+applications ; `@fluxio/core` n'apparaît que dans une poignée de fichiers de `front/` et
+`api3/`. `ui4` s'importe par `@fluxio/ui4` (une seule exception par sous-chemin :
+`front/src/components/landing/ProgressFeatureSection.tsx`). Respecter le style du fichier
+modifié ; dans un nouveau fichier, préférer `fluxio`.
 
 Conséquences pratiques :
 
@@ -153,10 +207,15 @@ Conséquences pratiques :
 - Les classes DaisyUI écrites dans `ui4/` ne sont générées que si le `content` du
   `tailwind.config.js` du consommateur inclut `../fluxio/ui4/src/**/*` — c'est le cas dans
   `front/` et `dashboard/`. Ne pas retirer cette ligne.
+- Dans les composants des applications, attacher les écouteurs DOM avec `onEvent` (il renvoie
+  la fonction de désabonnement), un `useEffect` par écouteur :
+  `useEffect(() => onEvent(target, 'type', handler), [])`. Plusieurs désabonnements se combinent
+  avec `combineOffs(...offs)`.
 
 ## Scripts
 
-Depuis `fluxio/` :
+Depuis `fluxio/` (ils supposent un `npm install` dans `fluxio/`, qui n'a pas été fait — voir
+« Pièges connus ») :
 
 ```bash
 npm run build        # npm run build --workspaces → tsup dans core/ puis ui4/
@@ -170,39 +229,55 @@ Il n'y a **aucun script `test`, `lint` ni `type-check`** dans `fluxio/`.
 
 ### `index.generator.sh` et `index.remover.sh`
 
-Les deux scripts opèrent sur `$(dirname "$0")/src` — donc ils ne sont valides **que depuis la
-racine d'un paquet**, pas depuis la racine de `fluxio/` (qui n'a pas de `src/` : lancer le
-générateur à la racine échoue avec `Error: src directory not found`).
+Les deux scripts cherchent `src/` **à côté d'eux-mêmes** (`$(dirname "$0")/src`), pas dans le
+dossier courant. Rangés à la racine de `fluxio/`, qui n'a pas de `src/`, ils **échouent toujours
+tels quels**, y compris depuis un paquet :
 
 ```bash
-cd fluxio/core && bash ../index.generator.sh    # régénère core/src/**/index.ts
-cd fluxio/ui4  && bash ../index.generator.sh    # régénère ui4/src/**/index.ts
+cd fluxio/core && bash ../index.generator.sh   # → Error: src directory not found at ../src
 ```
 
-`index.generator.sh` parcourt le dossier récursivement et, pour chaque dossier, **réécrit**
-`index.ts` de zéro : une ligne `export * from './<nom>';` par fichier `.ts` (en ignorant
-`index.ts` et `*.spec.ts`), puis une ligne `export * from './<sous-dossier>';` par sous-dossier,
-et récursive. Le fichier commence par une ligne vide.
+Invocation qui fonctionne (vérifiée sur une copie de `core/`) — `$0` vaut alors `bash`, donc
+`src/` est cherché dans le dossier courant :
 
-> ⚠️ **Le générateur écrase les barrels existants.** Toute ligne commentée, tout export nommé
-> sur mesure ou tout ordre voulu est perdu. Vérifier `git diff` après exécution. Exemple réel :
-> `ui4/src/components/index.ts` contient une ligne commentée (`// export * from './fields';`)
-> qui disparaît si on relance le script.
+```bash
+cd fluxio/core && bash -c "$(cat ../index.generator.sh)"
+git diff -- src    # relire avant tout commit
+```
 
-`index.remover.sh` liste tous les `index.ts` trouvés sous `src/` puis demande confirmation
-(`y/N`) avant de les supprimer. Il ne les régénère pas : c'est un outil de remise à zéro, pas
-une étape du cycle de travail.
+`index.generator.sh` réécrit chaque `index.ts` de zéro : une ligne vide, une ligne
+`export * from './<nom>';` par fichier `*.ts` (hors `index.ts` et `*.spec.ts`), puis une ligne
+par sous-dossier, récursivement, dans l'ordre du glob shell. Sur `core/` dans son état actuel, il
+ajoute `Err` et `getElBounds` aux barrels, réordonne ceux d'`error/`, `flux/`, `object/`, `req/`
+et `string/`, et place `./glb` en tête de `core/src/index.ts`.
 
-## Tests — état réel
+> ⚠️ **Ne jamais lancer le générateur sur `ui4/`.** Il ne voit que les `*.ts`, pas les `*.tsx` :
+> il **vide** `components/index.ts`, retire `getLangIcon` de `utils/index.ts` et ajoute
+> `export * from './global.d';` à `src/index.ts`.
+
+En pratique, **les barrels se tiennent à la main** ; le générateur n'est qu'un outil de
+reconstruction pour `core/`.
+
+`index.remover.sh` résout `src/` de la même façon (et échoue donc de même). Il liste les
+`index.ts` puis demande confirmation (`y/N`) avant de les supprimer, sans les régénérer : c'est un
+outil de remise à zéro, pas une étape du cycle de travail.
+
+## Tests et vérification — état réel
 
 Il n'existe **pas** d'infrastructure de test fonctionnelle dans `fluxio/` :
 
-- `vitest ^4.0.18` est déclaré dans les `devDependencies` de la racine, mais il n'y a **ni
-  script `test`, ni fichier de configuration vitest**.
-- Un seul fichier est un vrai spec Vitest : `core/src/string/sha256.spec.ts` (`describe`/`it`/
-  `expect`/`vi`, vecteurs NIST + cas UTF-8, plus un test du repli JS quand `crypto.subtle` est
-  absent). Il se lance à la main :
-  `cd fluxio && npx vitest run core/src/string/sha256.spec.ts`.
+- `vitest ^4.0.18` est déclaré dans les `devDependencies` de la racine, mais il n'y a ni
+  `node_modules`, ni script `test`, ni fichier de configuration vitest. `npx vitest` depuis
+  `fluxio/` télécharge donc vitest à la volée.
+- Un seul fichier est un vrai spec Vitest : `core/src/string/sha256.spec.ts` (13 tests : vecteurs
+  NIST, cas UTF-8, repli JS quand `crypto.subtle` est absent). Il se lance **sous WSL** avec le
+  vitest d'`api3`, dont les binaires natifs sont Linux :
+
+  ```bash
+  cd fluxio && node ../api3/node_modules/vitest/vitest.mjs run core/src/string/sha256.spec.ts
+  rm -rf node_modules   # le run crée node_modules/.vite/ (cache, gitignoré)
+  ```
+
 - Les autres fichiers de vérification sont des **scripts Node autonomes**, basés sur
   `node:assert` et non ramassés par un runner :
   - `core/test.flux.ts` — vérifie `fluxProp` puis fait un micro-benchmark pull vs push. Ses
@@ -211,31 +286,54 @@ Il n'existe **pas** d'infrastructure de test fonctionnelle dans `fluxio/` :
   - `tests/test.ts` et `tests/LogTable.ts` — démonstration manuelle de `fluxTimer` avec
     `.scan()`/`.throttle()`/`.map()` et un tableau de log ; imports en `../src/...` qui ne
     pointent pas vers `core/src/` depuis `tests/`.
-- Conclusion : ne pas présenter `tests/` comme une suite de tests. En pratique, la vérification
-  d'une modification de `fluxio/` se fait **dans les consommateurs** (`front/`, `dashboard/`,
-  `api3/`), pas ici.
-- Le type-check se fait au cas par cas : `cd fluxio/core && npx tsc --noEmit` (idem pour
-  `ui4/`), en sachant que `ui4/` ne trouvera pas `preact` faute de `node_modules`.
+- Ne pas présenter `tests/` comme une suite de tests.
+
+### Type-check et baseline
+
+TypeScript étant du JavaScript pur, le `tsc` d'`api3` tourne aussi sous Windows :
+
+```bash
+cd fluxio && node ../api3/node_modules/typescript/bin/tsc --noEmit -p core
+cd fluxio && node ../api3/node_modules/typescript/bin/tsc --noEmit -p ui4
+```
+
+Baseline relevée le 2026-11-30 (TypeScript 5.9) :
+
+- **`core`** : 11 erreurs, **aucune dans le code livré** — `test.flux.ts` (9), `tsup.config.ts`
+  (1, `tsup` introuvable), `sha256.spec.ts` (1, `vitest` introuvable). Toute erreur dans un autre
+  fichier de `core/src/` est une régression.
+- **`ui4`** : 377 erreurs, pour l'essentiel en cascade de `preact` introuvable : inexploitable
+  seul. `ui4` se vérifie dans `front/` et `dashboard/` (sous WSL), dont les baselines `tsc` sont
+  dans leurs `CLAUDE.md`.
+- **`api3` → `npm run type-check`** : 441 erreurs — 421 dans `fluxio/ui4`, 12 dans les fichiers
+  annexes de `fluxio` (`test.flux.ts`, `tsup.config.ts`, `tests/`), 3 dans `core/src`
+  (`sha256.spec.ts`, `url/createUrl.ts` ×2) et 5 dans `api3/src`. Pour juger une modification de
+  `core`, filtrer `ui4` et comparer aux 20 lignes restantes :
+
+  ```bash
+  cd api3 && npm run type-check 2>&1 | grep 'error TS' | grep -v '^\.\./fluxio/ui4'
+  ```
 
 ## Conventions
 
 - **Une fonction ou une classe par fichier**, nom de fichier = nom de l'export. Fonctions en
   `camelCase`, classes et types en `PascalCase`.
-- `core/` reste **sans dépendance d'exécution**. Les seuls effets de bord tolérés sont ceux
-  inhérents au domaine (`html/` touche le DOM, `storage/` le stockage, `req/` le réseau,
-  `flux/` les abonnements). Partout ailleurs : fonctions pures, retour de nouvelles valeurs,
-  pas de mutation des arguments.
+- `core/` reste **sans dépendance d'exécution**. Les effets de bord tolérés sont ceux inhérents au
+  domaine (`html/` touche le DOM, `storage/` le stockage, `req/` le réseau, `flux/` les
+  abonnements). Partout ailleurs : fonctions pures, retour de nouvelles valeurs, pas de mutation
+  des arguments. Ne pas ajouter d'effet de bord à l'import (voir la liste plus haut).
+- Dans `core/`, importer par **chemin relatif de fichier** (`../check/isString`) : c'est le style
+  très majoritaire, et il limite les cycles entre barrels.
 - Les **imports dans `ui4/` ciblent les sous-chemins** de `@fluxio/core` et non le barrel.
 - Ajouter un utilitaire :
   1. créer `core/src/<module>/<nom>.ts` avec un `export` nommé ;
-  2. ajouter `export * from './<nom>';` dans `core/src/<module>/index.ts` — ou relancer
-     `index.generator.sh` depuis `core/` puis **relire le diff** ;
-  3. si le module est nouveau, ajouter `export * from './<module>';` dans `core/src/index.ts`
-     (le générateur le fait, mais il réécrit aussi `core/src/index.ts` : vérifier) ;
-  4. vérifier l'impact côté `front/`, `dashboard/` et `api3/` avant de committer.
+  2. ajouter `export * from './<nom>';` **à la main** dans `core/src/<module>/index.ts` ;
+  3. si le module est nouveau, ajouter `export * from './<module>';` dans `core/src/index.ts` ;
+  4. type-check de `core` et d'`api3` filtré (voir la baseline), puis vérifier `front/` et
+     `dashboard/` avant de committer.
 - Ajouter un composant ou un hook : nouveau fichier dans `ui4/src/components/` (ou `hooks/`),
-  export dans le barrel du dossier. Prévoir la classe DaisyUI correspondante : le style est
-  généré par le Tailwind du consommateur.
+  export ajouté à la main dans le barrel du dossier, dans l'ordre alphabétique en place. Prévoir
+  la classe DaisyUI correspondante : le style est généré par le Tailwind du consommateur.
 - **Prettier fait foi** (`.prettierrc`) : `semi`, `singleQuote`, `jsxSingleQuote: false`,
   `trailingComma: all`, `printWidth: 120`, `tabWidth: 2`, `arrowParens: always`,
   `experimentalTernaries: true`, `endOfLine: lf`.
@@ -254,7 +352,7 @@ flowchart LR
     subgraph CORE["core/ — paquet @fluxio/core"]
         direction TB
         SRC["core/src/&lt;module&gt;/&lt;fn&gt;.ts<br/>une fonction par fichier"]
-        MODIDX["core/src/&lt;module&gt;/index.ts<br/>barrel du module"]
+        MODIDX["core/src/&lt;module&gt;/index.ts<br/>barrel du module, tenu à la main"]
         ROOTIDX["core/src/index.ts<br/>barrel racine"]
         SRC --> MODIDX --> ROOTIDX
     end
@@ -268,13 +366,12 @@ flowchart LR
         HOOK --> UIIDX
     end
 
-    GEN["index.generator.sh<br/>régénère les barrels"]
+    GEN["index.generator.sh<br/>reconstruction de core/ seulement"]
     TSUP["tsup<br/>npm run build"]
     DIST["core/dist et ui4/dist<br/>esm + cjs + d.ts"]
     NPM["publication npm externe"]
 
-    MODIDX -. "écrit par" .-> GEN
-    UIIDX -. "écrit par" .-> GEN
+    MODIDX -. "peut être réécrit par" .-> GEN
     ROOTIDX --> TSUP
     UIIDX --> TSUP
     TSUP --> DIST
@@ -282,9 +379,9 @@ flowchart LR
 
     subgraph CONSUMERS["Consommateurs — import des sources par alias"]
         direction TB
-        FRONT["front/ — Preact + Vite<br/>alias fluxio et @fluxio/core vers ../fluxio/core/src"]
-        DASH["dashboard/ — Preact + Vite<br/>mêmes alias plus preact épinglé"]
-        API3["api3/ — Fastify + Node<br/>alias via tsconfig et esbuild"]
+        FRONT["front/ — Preact + Vite<br/>alias fluxio, @fluxio/core, @fluxio/ui4<br/>preact épinglé"]
+        DASH["dashboard/ — Preact + Vite<br/>mêmes alias, preact épinglé"]
+        API3["api3/ — Fastify + Node<br/>alias tsconfig, esbuild et vitest"]
     end
 
     ROOTIDX -- "source directe" --> FRONT
@@ -292,25 +389,23 @@ flowchart LR
     ROOTIDX -- "source directe" --> API3
     UIIDX -- "source directe" --> FRONT
     UIIDX -- "source directe" --> DASH
-    HOOK -- "useFlux" --> ROOTIDX
+    HOOK -- "useFlux, sous-chemins" --> SRC
 ```
 
 ### Cycle de travail recommandé
 
 ```mermaid
 flowchart TD
-    A["Modifier ou créer une fonction<br/>core/src/&lt;module&gt;/&lt;nom&gt;.ts"] --> B["cd fluxio/core<br/>bash ../index.generator.sh"]
-    B --> C["git diff : vérifier que le générateur<br/>n'a pas écrasé un barrel sur mesure"]
-    C --> D{"Le module est-il nouveau ?"}
-    D -- oui --> E["Vérifier export * from './&lt;module&gt;'<br/>dans core/src/index.ts"]
-    D -- non --> F["Vérifier types :<br/>npx tsc --noEmit dans le paquet"]
+    A["Modifier ou créer une fonction<br/>core/src/&lt;module&gt;/&lt;nom&gt;.ts"] --> B["Ajouter l'export à la main<br/>dans core/src/&lt;module&gt;/index.ts"]
+    B --> D{"Le module est-il nouveau ?"}
+    D -- oui --> E["Ajouter export * from './&lt;module&gt;'<br/>dans core/src/index.ts"]
+    D -- non --> F["tsc --noEmit -p core<br/>11 erreurs attendues, aucune dans le code livré"]
     E --> F
-    F --> G["Lancer le seul spec Vitest :<br/>npx vitest run core/src/string/sha256.spec.ts"]
-    G --> H["Vérifier les 3 consommateurs :<br/>front/ dashboard/ api3/"]
-    H --> I{"front/ et dashboard/<br/>compilent et s'affichent ?"}
+    F --> G["api3 : npm run type-check filtré hors ui4<br/>20 erreurs attendues"]
+    G --> H["Vérifier front/ et dashboard/<br/>sous WSL"]
+    H --> I{"Compilent et s'affichent ?"}
     I -- non --> A
-    I -- oui --> J["api3/ : npm run type-check"]
-    J --> K["Commit dans le sous-module fluxio/<br/>puis mise à jour du pointeur dans le monorepo"]
+    I -- oui --> K["Commit dans le sous-module fluxio/"]
     K --> L["Commit de fitness-express<br/>avec la nouvelle référence de sous-module"]
 ```
 
@@ -325,16 +420,24 @@ Notes sur ces schémas :
 
 ## Pièges connus
 
-- **`fluxio/` n'a pas de `node_modules`.** Depuis `front/` ou `dashboard/`, `tsc --noEmit`
-  remonte des dizaines d'erreurs « Cannot find module `preact` » / `lucide-preact` provenant des
-  sources de `ui4/`. C'est un artefact de résolution, pas une régression à corriger ici.
+- **`fluxio/` n'a pas de `node_modules`.** `tsc` sur `ui4/` (directement ou via `front/`,
+  `dashboard/`, `api3/`) remonte des centaines d'erreurs « Cannot find module `preact` » /
+  `lucide-preact`. C'est un artefact de résolution, pas une régression à corriger ici. `npx`
+  depuis `fluxio/` télécharge les outils à la volée : utiliser ceux d'`api3` (voir plus haut).
 - **`tsup.config.ts` à la racine de `fluxio/` est mort** : il déclare `entry: ['src/index.ts']`,
   un dossier qui n'existe pas. Les builds réels utilisent `core/tsup.config.ts` et
   `ui4/tsup.config.ts`. Ne pas tenter de le « réparer » : la racine n'est pas un paquet.
-- **`index.generator.sh` écrase les barrels** (voir la section Scripts). Il réordonne aussi les
-  exports selon l'ordre alphabétique du système de fichiers.
-- Les fichiers `core/test.*` et les scripts de test éventuels ne sont **pas** exécutés par un
-  runner : ne pas les considérer comme une couverture.
+- **`index.generator.sh` échoue tel quel, et détruit les barrels de `ui4/`** quand on le force
+  (voir la section Scripts).
+- **La clé de `fluxStored` est globale** (registre `findFlux`) : deux `fluxStored` avec la même
+  clé partagent une seule instance, et c'est le premier module évalué qui fixe le stockage et la
+  valeur initiale. Choisir des clés uniques à l'échelle de l'application.
+- **`fluxStored` se charge en asynchrone** : juste après sa création, `get()` renvoie
+  `startValue`, pas la valeur stockée. Attendre avec `wait(...)` ou réagir avec `on(...)`.
+- **Le barrel `core` a des effets de bord à l'import** (`router.ts`, `date.ts`) : en tenir compte
+  avant d'importer `fluxio` dans un contexte sensible (worker, test, script Node).
+- Les fichiers `core/test.flux.ts` et `tests/` ne sont **pas** exécutés par un runner : ne pas les
+  considérer comme une couverture.
 - `fluxio/` est un sous-module : vérifier `git submodule status` avant de conclure qu'une
   modification est perdue.
 - `dashboard/.gitmodules` et `api3/.gitmodules` existent et déclarent un sous-module `fluxio`

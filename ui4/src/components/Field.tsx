@@ -18,6 +18,7 @@ import { stopEvent } from '@fluxio/core/html';
 import { logger } from '@fluxio/core/logger';
 import { useConstant } from '../hooks';
 import { defer } from '@fluxio/core/async';
+import { FieldArrows, type NumberOptions } from './FieldArrows';
 import './Field.css';
 
 const log = logger('Field');
@@ -111,6 +112,8 @@ interface InputProps {
   autoComplete?: string;
   sm?: boolean;
   xs?: boolean;
+  // int / float : flèches ▲▼ (clic, appui long, glisser) et ↑ / ↓, sans delay — voir NumberOptions
+  number?: boolean | NumberOptions;
 }
 
 interface FieldInputProps extends InputProps {
@@ -206,7 +209,7 @@ const handleLabelClick = (e: MouseEvent) => {
   stopEvent(e);
 };
 
-const TextInput = ({ error, icon, prefix, suffix, type, sm, xs, ...iProps }: InputProps) => {
+const TextInput = ({ error, icon, prefix, suffix, type, sm, xs, number, ...iProps }: InputProps) => {
   const inputType = type === 'datetime' ? 'datetime-local' : type || 'text';
   return (
     <label
@@ -221,6 +224,7 @@ const TextInput = ({ error, icon, prefix, suffix, type, sm, xs, ...iProps }: Inp
         <textarea class="FieldTextarea" {...iProps} />
       : <input class="FieldText" type={inputType} {...iProps} />}
       {suffix && <span class="FieldSuffix">{comp(suffix)}</span>}
+      {number && (type === 'int' || type === 'float') && <FieldArrows type={type} options={number} />}
     </label>
   );
 };
@@ -229,8 +233,8 @@ const FieldInput = (props: FieldInputProps) => {
   const { label, help, class: className, row, onValue, delay = 400, value: propValue, required, ...inputProps } = props;
   const { type, error } = inputProps;
 
-  // Pas de delay pour les checkboxes et select (interactions instantanées)
-  const effectiveDelay = type === 'checkbox' || type === 'toggle' || type === 'select' ? 0 : delay;
+  // Pas de delay pour les checkboxes, select et champs `number` (interactions instantanées)
+  const effectiveDelay = type === 'checkbox' || type === 'toggle' || type === 'select' || props.number ? 0 : delay;
 
   // Si on a un delay, on gère un état local pour la saisie
   const [localValue, setLocalValue] = useState(propValue);
@@ -299,7 +303,7 @@ interface FieldFluxProps extends FieldInputProps {
 }
 
 const FieldFlux = ({ v$, type, delay, ...rest }: FieldFluxProps) => {
-  const inputProps = useFluxInput(type || 'text', v$, delay);
+  const inputProps = useFluxInput(type || 'text', v$, rest.number ? 0 : delay);
   log.d('FieldFlux', rest.name, type, inputProps);
   // Le delay est déjà géré par useFluxInput via flux.debounce()
   // On ne passe pas le delay à FieldInput pour éviter un double debounce

@@ -78,7 +78,7 @@ TypeScript vit dans `core/tsconfig.json` et `ui4/tsconfig.json`.
   `paths: { "@fluxio/core/*": ["../core/src/*"] }` — **seuls les sous-chemins** de `@fluxio/core`
   sont résolus, pas le barrel.
 - `src/global.d.ts` déclare les modules `*.css`. Sept composants importent leur propre feuille
-  (`DataTable`, `Field`, `FieldArrows`, `Modal`, `Portal`, `Progress`, `SelectInput`) : c'est le
+  (`DataTable`, `Field`, `FieldJoystick`, `Modal`, `Portal`, `Progress`, `SelectInput`) : c'est le
   Vite du consommateur qui la traite.
 - `src/index.css` (`@tailwind utilities` + utilitaire `.center`) n'est importé par aucun
   consommateur.
@@ -163,13 +163,13 @@ Le type `Comp` (contenu ou composant Preact) n'est pas dans `core/types/` : il v
 ## `ui4/src/`
 
 - `components/` — exportés par le barrel : `Accordion`, `Anim`, `BackButton`, `Button`,
-  `Calendar`, `Carrousel`, `DataTable`, `ErrorToast`, `Field`, `FieldArrows`, `Form`, `Grid`,
+  `Calendar`, `Carrousel`, `DataTable`, `ErrorToast`, `Field`, `FieldJoystick`, `Form`, `Grid`,
   `Iframe`, `Img`, `Loading`, `Modal`, `PanZoom`, `Portal` (`openPortal`), `Progress`, `TabPanel`,
   `Toast` (`showToast`), `Tooltip`, `Tr`, `UploadButton`, `Window`, plus `types`.
-- `Field` `int` / `float` + prop `number` (`true` ou `NumberOptions`, désactivé par défaut) : flèches
-  ▲▼ de `FieldArrows` (clic ± pas, appui long qui accélère, glisser vertical ou horizontal qui multiplie la valeur,
-  plus vite en s'éloignant du point d'appui, molette sur les flèches), ↑ / ↓, bornes `min` / `max`, sans delay.
-  `FieldArrows` écrit dans l'`<input>` voisin et émet `input`, comme une saisie.
+- `Field` `int` / `float` + prop `number` (`true` ou `NumberOptions`, désactivé par défaut) : joystick
+  `FieldJoystick` (glisser vertical ou horizontal qui multiplie la valeur, plus vite en s'éloignant du point d'appui,
+  le point du joystick suivant le glisser ; molette ± 1 pas par cran ; clic = focus du champ), ↑ / ↓, bornes
+  `min` / `max`, sans delay. `FieldJoystick` écrit dans l'`<input>` voisin et émet `input`, comme une saisie.
 - `components/` — **hors barrel** : `SelectInput` (liste déroulante avec recherche, utilisée en
   interne par `Field`) et `Table` (`Table`, `TableHead`, `Row`, `Cell`…, importé nulle part).
   `components/index.ts` commence par une ligne commentée `// export * from './fields';`.

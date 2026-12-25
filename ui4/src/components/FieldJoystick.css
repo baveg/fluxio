@@ -1,0 +1,16 @@
+@tailwind components;
+
+@layer components {
+  .FieldJoystick {
+    @apply flex items-center justify-center self-stretch w-6 -mr-2 rounded select-none cursor-move opacity-50;
+    @apply hover:opacity-100 hover:bg-base-content/10 active:opacity-100 active:bg-base-content/20;
+  }
+
+  .FieldJoystick-hidden {
+    @apply hidden;
+  }
+
+  .FieldJoystick-dot {
+    @apply transition-transform duration-75;
+  }
+}

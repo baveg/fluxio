@@ -12,7 +12,7 @@ import { onEvent } from '@fluxio/core/html/onEvent';
 import { onDragEvent } from '@fluxio/core/html/onDragEvent';
 import { combineOffs } from '@fluxio/core/async/combineOffs';
 import { cls } from '@fluxio/core/html/cls';
-import './FieldJoystick.css';
+import './FieldPad.css';
 
 /** Réglages d'un Field `int` / `float` (prop `number` du Field, `true` = valeurs par défaut). */
 export interface NumberOptions {
@@ -50,7 +50,7 @@ interface Gesture {
  *   qu'on tient, plus vite en s'éloignant du point d'appui ; le point du joystick suit le glisser ;
  * - molette sur le joystick : ± 1 pas par cran ; ↑ / ↓ dans le champ ; clic : focus du champ.
  */
-export const FieldJoystick = ({ type, options }: { type: 'int' | 'float'; options: true | NumberOptions }) => {
+export const FieldPad = ({ type, options }: { type: 'int' | 'float'; options: true | NumberOptions }) => {
   const {
     min: lo,
     max: hi,
@@ -144,11 +144,11 @@ export const FieldJoystick = ({ type, options }: { type: 'int' | 'float'; option
 
   return (
     // stopEvent : le clic ne doit pas atteindre le label du Field (showPicker)
-    <span ref={ref} class={cls('FieldJoystick', !handle && 'FieldJoystick-hidden')} onClick={stopEvent}>
+    <span ref={ref} class={cls('FieldPad', !handle && 'FieldPad-hidden')} onClick={stopEvent}>
       {handle && (
         <svg viewBox="-8 -8 16 16" width="16" height="16">
           <circle r="7" fill="none" stroke="currentColor" stroke-width="1.5" />
-          <circle ref={dot} r="2" fill="currentColor" class="FieldJoystick-dot" />
+          <circle ref={dot} r="2" fill="currentColor" class="FieldPad-dot" />
         </svg>
       )}
     </span>

@@ -18,7 +18,7 @@ import { stopEvent } from '@fluxio/core/html';
 import { logger } from '@fluxio/core/logger';
 import { useConstant } from '../hooks';
 import { defer } from '@fluxio/core/async';
-import { FieldJoystick, type NumberOptions } from './FieldJoystick';
+import { FieldPad, type NumberOptions } from './FieldPad';
 import './Field.css';
 
 const log = logger('Field');
@@ -224,7 +224,7 @@ const TextInput = ({ error, icon, prefix, suffix, type, sm, xs, number, ...iProp
         <textarea class="FieldTextarea" {...iProps} />
       : <input class="FieldText" type={inputType} {...iProps} />}
       {suffix && <span class="FieldSuffix">{comp(suffix)}</span>}
-      {number && (type === 'int' || type === 'float') && <FieldJoystick type={type} options={number} />}
+      {number && (type === 'int' || type === 'float') && <FieldPad type={type} options={number} />}
     </label>
   );
 };

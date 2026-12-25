@@ -8,7 +8,7 @@ export * from './Carrousel';
 export * from './DataTable';
 export * from './ErrorToast';
 export * from './Field';
-export * from './FieldJoystick';
+export * from './FieldPad';
 export * from './Form';
 export * from './Grid';
 export * from './Iframe';

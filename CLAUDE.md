@@ -170,6 +170,9 @@ Le type `Comp` (contenu ou composant Preact) n'est pas dans `core/types/` : il v
   `FieldPad` (glisser vertical ou horizontal qui multiplie la valeur, plus vite en s'éloignant du point d'appui,
   le point du joystick suivant le glisser ; molette ± 1 pas par cran ; clic = focus du champ), ↑ / ↓, bornes
   `min` / `max`, sans delay. `FieldPad` écrit dans l'`<input>` voisin et émet `input`, comme une saisie.
+- `Field` `type="file"` (+ `accept`) : valeur `File | undefined` passée telle quelle (pas de conversion en texte,
+  sans delay), nom du fichier affiché, clic ou glisser-déposer pour importer, ✕ pour retirer. Avec `fluxStored`, le
+  `File` est gardé tel quel en IndexedDB.
 - `components/` — **hors barrel** : `SelectInput` (liste déroulante avec recherche, utilisée en
   interne par `Field`) et `Table` (`Table`, `TableHead`, `Row`, `Cell`…, importé nulle part).
   `components/index.ts` commence par une ligne commentée `// export * from './fields';`.

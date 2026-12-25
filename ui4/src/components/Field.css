@@ -97,4 +97,28 @@
   .FieldSuffix {
     @apply opacity-50;
   }
+
+  .FieldFile {
+    @apply cursor-pointer;
+  }
+
+  .FieldFile-over {
+    @apply border-primary bg-primary/10;
+  }
+
+  .FieldFileName {
+    @apply grow min-w-0 truncate;
+  }
+
+  .FieldFileName-empty {
+    @apply opacity-50;
+  }
+
+  .FieldFileClear {
+    @apply opacity-50 hover:opacity-100;
+  }
+
+  .FieldFileClearIcon {
+    @apply h-4 w-4;
+  }
 }

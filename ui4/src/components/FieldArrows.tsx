@@ -1,11 +1,17 @@
 import { ChevronDownIcon, ChevronUpIcon } from 'lucide-preact';
 import { useEffect, useRef } from 'preact/hooks';
+import { abs } from '@fluxio/core/number/abs';
 import { clamp } from '@fluxio/core/number/clamp';
+import { max } from '@fluxio/core/number/max';
+import { min } from '@fluxio/core/number/min';
 import { round } from '@fluxio/core/number/round';
+import { sign } from '@fluxio/core/number/sign';
 import { toFloat } from '@fluxio/core/cast/toNumber';
 import { toStr } from '@fluxio/core/cast/toString';
 import { stopEvent } from '@fluxio/core/html/stopEvent';
 import { onEvent } from '@fluxio/core/html/onEvent';
+import { onDragEvent } from '@fluxio/core/html/onDragEvent';
+import { combineOffs } from '@fluxio/core/async/combineOffs';
 import { cls } from '@fluxio/core/html/cls';
 import './FieldArrows.css';
 
@@ -30,153 +36,134 @@ export interface NumberOptions {
 const DEAD_ZONE = 4; // px : en deçà, c'est un clic
 const HOLD_DELAY = 400; // ms avant la répétition de l'appui long
 const REPEAT_RATE = 8; // pas/s au début de la répétition, + autant chaque seconde
-
-/** Shift ×10, Alt ÷10. */
-const modifier = (e: PointerEvent | KeyboardEvent) =>
-  e.shiftKey ? 10
-  : e.altKey ? 0.1
-  : 1;
+const WHEEL_STEP = 40; // px de molette par pas, au plus un pas par cran : le pavé tactile cumule ses petits défilements
 
 interface Gesture {
-  id: number;
   dir: number;
-  y0: number;
-  y: number;
+  /** Distance depuis le point d'appui, x et y cumulés : > 0 vers la droite ou le haut. */
+  d: number;
   acc: number;
   mode: 'press' | 'repeat' | 'drag';
   t0: number;
   last: number;
-  mul: number;
   raf: number;
 }
 
 /**
  * Flèches ▲▼ d'un Field numérique. Elles modifient l'<input> voisin et émettent `input`, comme une saisie.
- * - clic : ± 1 pas ; appui long : répétition qui accélère ; ↑ / ↓ dans le champ ;
- * - appui puis glisser vertical : la valeur est multipliée (ou divisée) tant qu'on tient, plus vite en s'éloignant
- *   du point d'appui ;
- * - Shift ×10, Alt ÷10.
+ * - clic : ± 1 pas ; appui long : répétition qui accélère ; ↑ / ↓ dans le champ ; molette sur les flèches : ± 1 pas
+ *   par cran ;
+ * - appui puis glisser vers le haut / la droite (ou le bas / la gauche) : la valeur est multipliée (ou divisée) tant
+ *   qu'on tient, plus vite en s'éloignant du point d'appui.
  */
 export const FieldArrows = ({ type, options }: { type: 'int' | 'float'; options: true | NumberOptions }) => {
   const {
-    min,
-    max,
+    min: lo,
+    max: hi,
     step = type === 'int' ? 1 : 0.1,
     round: digits = type === 'int' ? 0 : 2,
     arrows = true,
     speed = 10,
   } = options === true ? {} : options;
   const ref = useRef<HTMLSpanElement>(null);
-  const gesture = useRef<Gesture | null>(null);
 
   const input = () => ref.current?.parentElement?.querySelector('input');
-  const get = () => toFloat(input()?.value) ?? clamp(0, min, max);
+  const get = () => toFloat(input()?.value) ?? clamp(0, lo, hi);
   const set = (value: number) => {
     const el = input();
-    const next = toStr(clamp(round(value, digits), min, max));
+    const next = toStr(clamp(round(value, digits), lo, hi));
     if (!el || el.value === next) return;
     el.value = next;
     el.dispatchEvent(new Event('input', { bubbles: true }));
   };
-  const delta = (mul: number) => (type === 'int' ? Math.max(1, Math.round(step * mul)) : step * mul);
 
   useEffect(() => {
     const el = input();
     if (!el) return;
-    return onEvent(el, 'keydown', (e: KeyboardEvent) => {
+    let g: Gesture | undefined;
+    let wheelZ = 0; // z de la molette au dernier pas
+
+    const stop = () => {
+      if (g) cancelAnimationFrame(g.raf);
+      g = undefined;
+    };
+
+    const tick = (now: number) => {
+      if (!g) return;
+      const dt = min(0.1, (now - g.last) / 1000);
+      g.last = now;
+      if (g.mode === 'press' && now - g.t0 > HOLD_DELAY) {
+        g.mode = 'repeat';
+        g.t0 = now;
+        g.acc += g.dir * step;
+      } else if (g.mode === 'repeat') {
+        g.acc += g.dir * step * REPEAT_RATE * (1 + (now - g.t0) / 1000) * dt;
+      } else if (g.mode === 'drag') {
+        const d = (sign(g.d) * max(0, abs(g.d) - DEAD_ZONE)) / 100; // centaines de px
+        // ×2^(speed/10) par seconde à 100 px, avec un plancher pour ne pas rester bloqué à 0
+        g.acc += max(abs(g.acc), speed * step) * (2 ** ((speed / 10) * d * dt) - 1);
+      }
+      if (g.mode !== 'press') set((g.acc = clamp(g.acc, lo, hi)));
+      g.raf = requestAnimationFrame(tick);
+    };
+
+    const onKeyDown = (e: KeyboardEvent) => {
       const dir =
         e.key === 'ArrowUp' ? 1
         : e.key === 'ArrowDown' ? -1
         : 0;
       if (!dir) return;
       stopEvent(e);
-      set(get() + dir * delta(modifier(e)));
-    });
-  });
-
-  const stop = () => {
-    if (gesture.current) cancelAnimationFrame(gesture.current.raf);
-    gesture.current = null;
-  };
-  useEffect(() => stop, []);
-
-  const tick = (now: number) => {
-    const g = gesture.current;
-    if (!g) return;
-    const dt = Math.min(0.1, (now - g.last) / 1000);
-    g.last = now;
-    if (g.mode === 'press' && now - g.t0 > HOLD_DELAY) {
-      g.mode = 'repeat';
-      g.t0 = now;
-      g.acc += g.dir * delta(g.mul);
-    } else if (g.mode === 'repeat') {
-      g.acc += g.dir * delta(g.mul) * REPEAT_RATE * (1 + (now - g.t0) / 1000) * dt;
-    } else if (g.mode === 'drag') {
-      const dy = g.y0 - g.y;
-      const d = (Math.sign(dy) * Math.max(0, Math.abs(dy) - DEAD_ZONE)) / 100; // centaines de px, > 0 vers le haut
-      // ×2^(speed/10) par seconde à 100 px, avec un plancher pour ne pas rester bloqué à 0
-      g.acc += Math.max(Math.abs(g.acc), speed * step) * (2 ** ((speed / 10) * d * g.mul * dt) - 1);
-    }
-    if (g.mode !== 'press') set((g.acc = clamp(g.acc, min, max)));
-    g.raf = requestAnimationFrame(tick);
-  };
-
-  const onPointerDown = (dir: number) => (e: PointerEvent) => {
-    if (e.button !== 0) return;
-    stopEvent(e);
-    stop();
-    (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
-    const now = performance.now();
-    const raf = requestAnimationFrame(tick);
-    gesture.current = {
-      id: e.pointerId,
-      dir,
-      y0: e.clientY,
-      y: e.clientY,
-      acc: get(),
-      mode: 'press',
-      t0: now,
-      last: now,
-      mul: modifier(e),
-      raf,
+      set(get() + dir * step);
     };
-  };
 
-  const onPointerMove = (e: PointerEvent) => {
-    const g = gesture.current;
-    if (!g || e.pointerId !== g.id) return;
-    g.y = e.clientY;
-    g.mul = modifier(e);
-    if (Math.abs(g.y0 - g.y) > DEAD_ZONE) g.mode = 'drag';
-  };
-
-  const onPointerUp = (e: PointerEvent) => {
-    const g = gesture.current;
-    if (!g || e.pointerId !== g.id) return;
-    if (g.mode === 'press') set(g.acc + g.dir * delta(g.mul));
-    stop();
-  };
+    return combineOffs(
+      stop,
+      onEvent(el, 'keydown', onKeyDown),
+      onDragEvent(ref.current, {
+        threshold: DEAD_ZONE,
+        start: ({ e, z }) => {
+          if (e.type === 'wheel') {
+            wheelZ = z;
+            return;
+          }
+          const btn = (e.target as Element).closest('button');
+          if (!btn) return false;
+          stop();
+          const now = performance.now();
+          const dir = btn.getAttribute('aria-label') === '+' ? 1 : -1;
+          const raf = requestAnimationFrame(tick);
+          g = { dir, d: 0, acc: get(), mode: 'press', t0: now, last: now, raf };
+        },
+        move: ({ e, dx, dy, z, moved }) => {
+          if (e.type === 'wheel') {
+            // vers le haut : +, ignorée pendant un appui
+            if (!g && abs(z - wheelZ) >= WHEEL_STEP) {
+              set(get() + sign(wheelZ - z) * step);
+              wheelZ = z;
+            }
+            return;
+          }
+          if (!g) return;
+          g.d = dx - dy;
+          if (moved) g.mode = 'drag';
+        },
+        end: ({ e, moved }) => {
+          if (g?.mode === 'press' && !moved && e.type === 'pointerup') set(g.acc + g.dir * step);
+          stop();
+        },
+      }),
+    );
+  }, [type, lo, hi, step, digits, speed]);
 
   return (
-    <span ref={ref} class={cls('FieldArrows', !arrows && 'FieldArrows-hidden')}>
+    // stopEvent : le clic ne doit pas atteindre le label du Field (showPicker)
+    <span ref={ref} class={cls('FieldArrows', !arrows && 'FieldArrows-hidden')} onClick={stopEvent}>
       {arrows &&
         [1, -1].map((dir) => {
           const Icon = dir > 0 ? ChevronUpIcon : ChevronDownIcon;
           return (
-            <button
-              key={dir}
-              type="button"
-              tabIndex={-1}
-              aria-label={dir > 0 ? '+' : '-'}
-              class="FieldArrow"
-              onPointerDown={onPointerDown(dir)}
-              onPointerMove={onPointerMove}
-              onPointerUp={onPointerUp}
-              onPointerCancel={stop}
-              onLostPointerCapture={stop}
-              onMouseDown={stopEvent}
-              onClick={stopEvent}
-            >
+            <button key={dir} type="button" tabIndex={-1} aria-label={dir > 0 ? '+' : '-'} class="FieldArrow">
               <Icon size={14} />
             </button>
           );

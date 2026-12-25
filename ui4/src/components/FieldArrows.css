@@ -2,7 +2,7 @@
 
 @layer components {
   .FieldArrows {
-    @apply flex flex-col self-stretch -mr-2 py-0.5 select-none;
+    @apply flex flex-col self-stretch -mr-2 py-0.5 select-none cursor-move;
   }
 
   .FieldArrows-hidden {
@@ -10,7 +10,7 @@
   }
 
   .FieldArrow {
-    @apply flex flex-1 items-center justify-center w-6 rounded touch-none cursor-ns-resize opacity-50;
+    @apply flex flex-1 items-center justify-center w-6 rounded cursor-move opacity-50;
     @apply hover:opacity-100 hover:bg-base-content/10 active:bg-base-content/20;
   }
 }

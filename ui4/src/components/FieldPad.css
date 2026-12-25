@@ -2,15 +2,33 @@
 
 @layer components {
   .FieldPad {
-    @apply flex items-center justify-center self-stretch w-6 -mr-2 rounded select-none cursor-move opacity-50;
-    @apply hover:opacity-100 hover:bg-base-content/10 active:opacity-100 active:bg-base-content/20;
+    @apply flex items-center self-stretch -mr-2 select-none cursor-move opacity-50;
+    @apply hover:opacity-100 active:opacity-100;
   }
 
   .FieldPad-hidden {
     @apply hidden;
   }
 
+  /* 60 % de la hauteur du Field : 20 % de marge en haut et en bas */
+  .FieldPad-svg {
+    @apply h-3/5 w-auto aspect-square;
+  }
+
+  .FieldPad-ring {
+    @apply fill-transparent stroke-current transition-colors;
+    stroke-width: 0.8;
+  }
+
+  .FieldPad:hover .FieldPad-ring {
+    @apply fill-base-content/10;
+  }
+
+  .FieldPad:active .FieldPad-ring {
+    @apply fill-base-content/20;
+  }
+
   .FieldPad-dot {
-    @apply transition-transform duration-75;
+    @apply fill-current transition-transform duration-75;
   }
 }

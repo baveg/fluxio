@@ -146,9 +146,9 @@ export const FieldPad = ({ type, options }: { type: 'int' | 'float'; options: tr
     // stopEvent : le clic ne doit pas atteindre le label du Field (showPicker)
     <span ref={ref} class={cls('FieldPad', !handle && 'FieldPad-hidden')} onClick={stopEvent}>
       {handle && (
-        <svg viewBox="-8 -8 16 16" width="16" height="16">
-          <circle r="7" fill="none" stroke="currentColor" stroke-width="1.5" />
-          <circle ref={dot} r="2" fill="currentColor" class="FieldPad-dot" />
+        <svg viewBox="-8 -8 16 16" class="FieldPad-svg">
+          <circle r="7" class="FieldPad-ring" />
+          <circle ref={dot} r="1" class="FieldPad-dot" />
         </svg>
       )}
     </span>

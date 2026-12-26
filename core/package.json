@@ -12,7 +12,9 @@
   },
   "scripts": {
     "build": "tsup",
-    "dev": "tsup --watch"
+    "dev": "tsup --watch",
+    "test": "node ../../api3/node_modules/vitest/vitest.mjs run",
+    "test:watch": "node ../../api3/node_modules/vitest/vitest.mjs"
   },
   "keywords": [
     "functional",

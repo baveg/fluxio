@@ -58,7 +58,7 @@ TypeScript vit dans `core/tsconfig.json` et `ui4/tsconfig.json`.
     donc **les sources**, pas `dist/`.
   - `main`/`module`/`types` pointent vers `dist/index.js|.mjs|.d.ts` — utile uniquement pour une
     publication npm externe.
-  - scripts : `build` (`tsup`), `dev` (`tsup --watch`).
+  - scripts : `build` (`tsup`), `dev` (`tsup --watch`), `test` et `test:watch` (vitest d'`api3`).
 - `tsup.config.ts` : entrée `src/index.ts`, `esm` + `cjs`, `dts`, `clean`, `sourcemap`.
 - `tsconfig.json` : cible ES2020, `module ESNext`, `moduleResolution: bundler`, `strict`,
   `jsx: react-jsx`, `jsxImportSource: preact`, `lib` ES2020 + DOM, `rootDir: "."`,
@@ -97,7 +97,7 @@ TypeScript vit dans `core/tsconfig.json` et `ui4/tsconfig.json`.
 | `cast/` | Conversions tolérantes (ne jettent pas) | `toNumber`, `toBoolean`, `toDate`, `toArray`, `toString`, `toItem`, `toError`, `toDictionary`, `toVoid` |
 | `check/` | Gardes de type et assertions | `isString`, `isArray`, `isDictionaryOf`, `isUuid`, `isBetween`, `isEmpty`, `isType`, `must`, `mustExist`, `mustString` |
 | `color/` | Conversions et manipulations de couleurs | `toRgb`, `toHsl`, `toHexColor`, `addRgb`, `setHsl`, `mixcolor`, `invertColor`, `isLight`, `stringToColor` |
-| `date/` | Dates, durées, formats en français, heure serveur (fichier unique `date.ts`) | `SECOND`…`YEAR`, `getISOWeek`, `addWeek`, `startOfWeek`, `diffInDays`, `formatDate`, `formatDuration`, `serverDate`, `syncServerTime`, `timeOffset$` |
+| `date/` | Dates, durées, formats en français, heure serveur (fichier unique `date.ts`) | `SECOND`…`YEAR`, `getISOWeek`, `getISOYear`, `isoWeekToDate`, `addWeek`, `startOfWeek`, `diffInDays`, `formatDate`, `formatDuration`, `serverDate`, `syncServerTime`, `timeOffset$` |
 | `env/` | Lecture typée de `process.env` (fichier unique `env.ts`) | `envString`, `envInt`, `envFloat`, `envBoolean`, `envJson` |
 | `error/` | Classes d'erreurs et arrêt contrôlé | `die`, `NotImplemented` (`notImplemented`), `TimeoutError`, `TypeError` (`typeError`) — `Err` existe mais est **hors barrel** |
 | `flux/` | **Cœur réactif** | `Flux`, `flux`, `pipe`, `isFlux`, `fluxStored`, `fluxCombine`, `fluxDictionary`, `fluxEvent`, `fluxProp`, `fluxTimer`, `fluxUnion`, `fluxUndefined`, `findFlux` |
@@ -232,7 +232,8 @@ npm run build:ui4    # npm run build -w @fluxio/ui4
 
 Par paquet (`cd core` ou `cd ui4`) : `npm run dev` lance `tsup --watch`.
 
-Il n'y a **aucun script `test`, `lint` ni `type-check`** dans `fluxio/`.
+`core/` a en plus `npm test` et `npm run test:watch` (voir « Tests et vérification »). Il n'y a **aucun script
+`lint` ni `type-check`** dans `fluxio/`.
 
 ### `index.generator.sh` et `index.remover.sh`
 
@@ -271,20 +272,24 @@ outil de remise à zéro, pas une étape du cycle de travail.
 
 ## Tests et vérification — état réel
 
-Il n'existe **pas** d'infrastructure de test fonctionnelle dans `fluxio/` :
+`core/` a une suite Vitest : **un spec par module** (`core/src/<module>/<module>.spec.ts`), plus
+`core/src/string/sha256.spec.ts`. `types/` n'en a pas (aucun code exécutable). `ui4/` n'a aucun test.
 
-- `vitest ^4.0.18` est déclaré dans les `devDependencies` de la racine, mais il n'y a ni
-  `node_modules`, ni script `test`, ni fichier de configuration vitest. `npx vitest` depuis
-  `fluxio/` télécharge donc vitest à la volée.
-- Un seul fichier est un vrai spec Vitest : `core/src/string/sha256.spec.ts` (13 tests : vecteurs
-  NIST, cas UTF-8, repli JS quand `crypto.subtle` est absent). Il se lance **sous WSL** avec le
-  vitest d'`api3`, dont les binaires natifs sont Linux :
+- Lancement **sous WSL**, avec le vitest d'`api3` (binaires natifs Linux, `api3/node_modules` requis) :
 
   ```bash
-  cd fluxio && node ../api3/node_modules/vitest/vitest.mjs run core/src/string/sha256.spec.ts
-  rm -rf node_modules   # le run crée node_modules/.vite/ (cache, gitignoré)
+  cd fluxio/core && npm test                          # toute la suite
+  cd fluxio/core && npm test -- src/date/date.spec.ts # un seul fichier
   ```
 
+  Le run peut créer `core/node_modules/.vite/` (cache, gitignoré, supprimable).
+- `core/vitest.config.ts` fixe le fuseau à `Europe/Paris` et charge d'abord `src/index.ts` : `async`, `date`,
+  `flux`, `storage` et `string` s'importent en cycle, et importer l'un d'eux en premier peut échouer
+  (`getStorage is not a function`).
+- Pas de jsdom : `html.spec.ts` définit un DOM minimal, à compléter si un helper utilise une autre API.
+- Les tests **`it.fails('BUG …')`** décrivent le comportement attendu de bugs connus et non corrigés. Quand le
+  bug est corrigé, le test devient rouge : remplacer alors `it.fails` par `it`.
+- Toute nouvelle fonction de `core/` s'accompagne d'un test dans le spec de son module.
 - Les autres fichiers de vérification sont des **scripts Node autonomes**, basés sur
   `node:assert` et non ramassés par un runner :
   - `core/test.flux.ts` — vérifie `fluxProp` puis fait un micro-benchmark pull vs push. Ses
@@ -304,18 +309,18 @@ cd fluxio && node ../api3/node_modules/typescript/bin/tsc --noEmit -p core
 cd fluxio && node ../api3/node_modules/typescript/bin/tsc --noEmit -p ui4
 ```
 
-Baseline relevée le 2026-11-30 (TypeScript 5.9) :
+Baseline relevée le 2026-12-26 (TypeScript 5.9) :
 
-- **`core`** : 11 erreurs, **aucune dans le code livré** — `test.flux.ts` (9), `tsup.config.ts`
-  (1, `tsup` introuvable), `sha256.spec.ts` (1, `vitest` introuvable). Toute erreur dans un autre
+- **`core`** : 34 erreurs, **aucune dans le code livré** — `test.flux.ts` (9), `tsup.config.ts`
+  (1, `tsup` introuvable), les `*.spec.ts` (24, conséquences de `vitest` introuvable). Toute erreur dans un autre
   fichier de `core/src/` est une régression.
 - **`ui4`** : 377 erreurs, pour l'essentiel en cascade de `preact` introuvable : inexploitable
   seul. `ui4` se vérifie dans `front/` et `dashboard/` (sous WSL), dont les baselines `tsc` sont
   dans leurs `CLAUDE.md`.
-- **`api3` → `npm run type-check`** : 441 erreurs — 421 dans `fluxio/ui4`, 12 dans les fichiers
-  annexes de `fluxio` (`test.flux.ts`, `tsup.config.ts`, `tests/`), 3 dans `core/src`
-  (`sha256.spec.ts`, `url/createUrl.ts` ×2) et 5 dans `api3/src`. Pour juger une modification de
-  `core`, filtrer `ui4` et comparer aux 20 lignes restantes :
+- **`api3` → `npm run type-check`** : 488 erreurs — 451 dans `fluxio/ui4`, 12 dans les fichiers
+  annexes de `fluxio` (`test.flux.ts`, `tsup.config.ts`, `tests/`), 20 dans `core/src`
+  (18 `*.spec.ts`, `url/createUrl.ts` ×2) et 5 dans `api3/src`. Pour juger une modification de
+  `core`, filtrer `ui4` et comparer aux 37 lignes restantes :
 
   ```bash
   cd api3 && npm run type-check 2>&1 | grep 'error TS' | grep -v '^\.\./fluxio/ui4'

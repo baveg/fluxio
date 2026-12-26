@@ -15,6 +15,8 @@ export const byGetValue = (v: any) => v;
 export const byGetIndex = (_: any, i: any) => i;
 
 export const byForEach = (items: any, key: any, val: any, callback: any) => {
+  // Without key: an array is keyed by its values, a dictionary keeps its keys
+  const noKey = isNil(key);
   const getK: (item: any, index: any) => any =
     isFunction(key) ? key
     : isNil(key) ? byGetValue
@@ -35,7 +37,7 @@ export const byForEach = (items: any, key: any, val: any, callback: any) => {
   if (isItem(items)) {
     for (const key in items) {
       const val = items[key];
-      callback(getK(val, key), getV(val, key));
+      callback(noKey ? key : getK(val, key), getV(val, key));
     }
   }
 };
@@ -53,7 +55,6 @@ interface GroupBy {
  * isDeepEqual( groupBy([ 5, 6, 6 ], v => v, (v, i) => i), { 5: [0], 6: [1, 2] } );
  * isDeepEqual( groupBy([ a, b, c ], v => v.x), { 5: [a], 6: [b, c] } );
  * isDeepEqual( groupBy({ a, b, c }, null, v => v.x), { a: [5], b: [6], c: [6] } );
- * isDeepEqual( groupBy([ a, b, c ]), groupBy({ 0:a, 1:b, 2:c }) );
  */
 export const groupBy = ((items: any, key?: any, val?: any): Dictionary<any[]> => {
   const r: Dictionary<any[]> = {};
@@ -76,7 +77,6 @@ interface By {
  * isDeepEqual( by([ 5, 6, 6 ], v => v, (v, i) => i), { 5: 0, 6: 2 } );
  * isDeepEqual( by([ a, b, c ], v => v.x), { 5: a, 6: b } );
  * isDeepEqual( by({ a, b, c }, null, v => v.x), { a: 5, b: 6, c: 6 } );
- * isDeepEqual( by([ a, b, c ]), valueBy({ 0:a, 1:b, 2:c }) );
  */
 export const by = ((items: any, key?: any, val?: any): Dictionary<any> => {
   const r: Dictionary<any> = {};

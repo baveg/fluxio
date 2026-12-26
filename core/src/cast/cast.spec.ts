@@ -55,7 +55,7 @@ describe('cast', () => {
     expect(toArrayOfItem([{ a: 1 }, 5])).toEqual([{ a: 1 }, {}]);
   });
 
-  it.fails('BUG toArrayOf : une valeur invalide est remplacée par son index (map passe l’index comme défaut)', () => {
+  it('toArrayOf ignore une valeur invalide', () => {
     expect(toArrayOfNumber(['1', 'x', 2])).toEqual([1, 2]);
   });
 
@@ -152,7 +152,7 @@ describe('cast', () => {
       expect(() => toDate('invalid')).toThrow('invalid-date');
     });
 
-    it.fails('BUG toDate : une valeur invalide doit renvoyer le défaut (cf. sa JSDoc)', () => {
+    it('toDate : une valeur invalide renvoie le défaut', () => {
       expect(toDate('invalid', new Date(0))).toEqual(new Date(0));
     });
 

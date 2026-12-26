@@ -114,7 +114,7 @@ describe('string', () => {
     expect(s.jsonParse('{', undefined, 'erreur')).toBe('erreur');
   });
 
-  it.fails('BUG jsonStringify : perd les clés d’un objet cyclique (conséquence du bug de by)', () => {
+  it('jsonStringify garde les clés d’un objet cyclique', () => {
     const obj: any = { n: 1 };
     obj.self = obj;
     expect(s.jsonParse(s.jsonStringify(obj))).toEqual({ n: 1, self: {} });
@@ -151,7 +151,7 @@ describe('string', () => {
     expect(s.setTemplate('{a} et {a}, {b} {absent}', { a: 5, b: 'ok' })).toBe('5 et 5, ok {absent}');
   });
 
-  it.fails('BUG setTemplate : les valeurs 0 et "" ne sont pas remplacées', () => {
+  it('setTemplate remplace aussi par 0 et ""', () => {
     expect(s.setTemplate('{n} résultat', { n: 0 })).toBe('0 résultat');
   });
 

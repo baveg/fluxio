@@ -58,7 +58,7 @@ export const jsonStorage = (name: string): DataStore | undefined => {
   const get = (key: string): any => {
     const json = s.getItem(prefix + key);
     const data = json ? jsonParse(json) : undefined;
-    if (data && data._type === 'blob') return base64toBlob(data.blob, data.type);
+    if (data && data._type === 'blob') return resolve(base64toBlob(data.base64, data.type));
     return resolve(data);
   };
 
@@ -83,7 +83,7 @@ export const jsonStorage = (name: string): DataStore | undefined => {
     const keys: string[] = [];
     for (let i = 0, l = s.length; i < l; i++) {
       const k = s.key(i);
-      if (k && k.startsWith(prefix)) keys.push(k);
+      if (k && k.startsWith(prefix)) keys.push(k.substring(prefix.length));
     }
     return resolve(keys);
   };
@@ -143,7 +143,7 @@ export const dbStorage = async (name: string): Promise<DataStore> => {
   const set = (key: string, value: any) => action('set', key, (s) => s.put(value, key)).then(toVoid);
   const rm = (key: string) => action('delete', key, (s) => s.delete(key));
   const keys = () => action('keys', '', (s) => s.getAllKeys(), true).then((k) => k.map(toString));
-  const clear = () => action('clear', '', (s) => s.clear(), true);
+  const clear = () => action('clear', '', (s) => s.clear());
 
   await set('__', { ok: 1 });
   const test = await get('__');

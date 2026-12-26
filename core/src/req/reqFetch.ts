@@ -28,10 +28,8 @@ export const reqFetch = async <T = any>(ctx: ReqContext<T>): Promise<void> => {
     ctx.status = response.status;
     ctx.ok = response.ok;
 
-    if (o.cast) {
-      ctx.data = await o.cast(ctx);
-      return;
-    } else {
+    // Avec cast, c'est req qui lit la réponse (son corps ne se lit qu'une fois)
+    if (!o.cast) {
       switch (ctx.resType) {
         case 'blob':
           ctx.data = (await response.blob()) as T;

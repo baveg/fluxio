@@ -15,6 +15,7 @@ interface ToDate {
  * @param v - Value to convert (Date, string, number, or time string HH:MM:SS)
  * @param defVal - Default value if conversion fails
  * @returns Date object or default value
+ * @throws invalid-date if conversion fails without default value
  * @example
  * toDate('2025-02-09') -> Date object
  * toDate(1739059200000) -> Date object
@@ -31,5 +32,6 @@ export const toDate = (<TDef>(v?: any, defVal?: TDef): Date | TDef | undefined =
   } else if (!isDate(v)) {
     v = new Date(v);
   }
-  return isValidDate(v) ? v : die('invalid-date');
+  if (isValidDate(v)) return v;
+  return isUndef(defVal) ? die('invalid-date') : defVal;
 }) as ToDate;

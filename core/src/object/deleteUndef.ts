@@ -16,4 +16,4 @@ export const deleteBy = <T>(v: T): T => {
   return v;
 };
 
-export const deleteUndefined = deleteBy(isUndefined);
+export const deleteUndefined = deleteBy;

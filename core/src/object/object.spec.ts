@@ -33,7 +33,7 @@ describe('object', () => {
     expect(o.keyByValue({ a: 'x', b: 'y' })).toEqual({ x: 'a', y: 'b' });
   });
 
-  it.fails('BUG by : un dictionnaire sans clé doit garder ses clés (cf. sa JSDoc)', () => {
+  it('by : un dictionnaire sans clé garde ses clés', () => {
     expect(o.by({ a, b, c }, null, (v) => v.x)).toEqual({ a: 5, b: 6, c: 6 });
   });
 
@@ -73,7 +73,7 @@ describe('object', () => {
     expect(copy.a[0]).not.toBe(src.a[0]);
   });
 
-  it.fails('BUG deepClone : une Date devient un objet vide', () => {
+  it('deepClone copie les dates', () => {
     expect(o.deepClone({ d: new Date(5) })).toEqual({ d: new Date(5) });
   });
 
@@ -100,7 +100,7 @@ describe('object', () => {
     expect(o.deleteBy('x')).toBe('x');
   });
 
-  it.fails('BUG deleteUndefined : vaut isUndefined au lieu de nettoyer', () => {
+  it('deleteUndefined', () => {
     expect((o.deleteUndefined as any)([1, undefined])).toEqual([1]);
   });
 
@@ -115,7 +115,7 @@ describe('object', () => {
     expect([o.last([1, 2]), o.last('ab'), o.last([]), o.last(null)]).toEqual([2, 'b', undefined, undefined]);
   });
 
-  it.fails('BUG last : un dictionnaire renvoie undefined (return manquant)', () => {
+  it('last : dernière valeur d’un dictionnaire', () => {
     expect(o.last({ a: 1, b: 2 })).toBe(2);
   });
 
@@ -147,7 +147,7 @@ describe('object', () => {
     expect(obj).toEqual({ a: { b: 6 } });
   });
 
-  it.fails('BUG getPath : lève une erreur si un nœud intermédiaire est null', () => {
+  it('getPath : un nœud intermédiaire null renvoie undefined', () => {
     expect(o.getPath({ a: null }, 'a/b')).toBeUndefined();
   });
 
@@ -167,7 +167,7 @@ describe('object', () => {
     expect(() => o.getSingleton('absent')).toThrow('absent is not implemented');
   });
 
-  it.fails('BUG ioc.clear() sans argument lève une erreur au lieu de tout vider', () => {
+  it('ioc.clear() sans argument vide tout', () => {
     expect(() => o.ioc.clear()).not.toThrow();
   });
 
@@ -194,11 +194,11 @@ describe('object', () => {
     expect(o.isDeepEqual(new Error('a'), new Error('b'))).toBe(false);
   });
 
-  it.fails('BUG isDeepEqual : deux dates différentes sont jugées égales', () => {
+  it('isDeepEqual compare les dates', () => {
     expect(o.isDeepEqual(new Date(1), new Date(2))).toBe(false);
   });
 
-  it.fails('BUG isDeepEqual : comparer un tableau à null lève une erreur', () => {
+  it('isDeepEqual : tableau et null', () => {
     expect(o.isDeepEqual([1], null)).toBe(false);
   });
 

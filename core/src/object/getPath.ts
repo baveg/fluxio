@@ -1,4 +1,4 @@
-import { isFunction, isUndefined } from '../check';
+import { isFunction, isNil } from '../check';
 import { isArray } from '../check/isArray';
 import { isDefined } from '../check/isDefined';
 
@@ -74,7 +74,7 @@ export const getPath = (<T, U>(
   } else {
     let node = obj;
     for (const key of keys) {
-      if (isUndefined(node)) return undefined;
+      if (isNil(node)) return undefined;
       node = node[key];
     }
     return node;

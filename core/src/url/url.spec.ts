@@ -41,7 +41,7 @@ describe('url', () => {
     expect(getUrlParams()).toEqual({ z: '1', path: '/p' });
   });
 
-  it.fails('BUG getUrlParams : le fragment est ajouté au dernier paramètre', () => {
+  it('getUrlParams ignore le fragment', () => {
     expect(getUrlParams('https://a.fr/x?a=1#ancre').a).toBe('1');
   });
 
@@ -53,7 +53,7 @@ describe('url', () => {
     expect(setUrlParams('https://a.fr/x?a=1', {})).toBe('https://a.fr/x?a=1');
   });
 
-  it.fails('BUG setUrlParams : le fragment pollue un paramètre existant (via getUrlParams)', () => {
+  it('setUrlParams garde le fragment à part', () => {
     expect(setUrlParams('https://a.fr/x?a=1#ancre', { b: '2' })).toBe('https://a.fr/x?a=1&b=2#ancre');
   });
 

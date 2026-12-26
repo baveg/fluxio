@@ -19,7 +19,10 @@ export const toArray = (<T = any>(v: any, def: T[] = []): T[] =>
 export const toArrayOf =
   <T = any>(to: (v: any) => T) =>
   (v: any): T[] =>
-    toArray<T>(v).map(to).filter(isDefined);
+    toArray<T>(v)
+      // Pas de map(to) : l'index serait reçu comme valeur par défaut
+      .map((i) => to(i))
+      .filter(isDefined);
 
 export const toArrayOfNumber = toArrayOf<number>(toNbr);
 export const toArrayOfString = toArrayOf<string>(toStr);

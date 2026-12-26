@@ -176,6 +176,10 @@ export class Flux<T = any> {
    */
   async wait(filter: (value: T) => boolean = isDefined, isRepeat?: boolean) {
     return new Promise<T>((resolve, reject) => {
+      if (isRepeat) {
+        const value = this.get();
+        if (filter(value)) return resolve(value);
+      }
       const off = this.on(
         (value) => {
           try {
@@ -192,7 +196,6 @@ export class Flux<T = any> {
           off();
           reject(error);
         },
-        isRepeat,
       );
     });
   }
@@ -374,7 +377,8 @@ export class Pipe<T = any, U = T> extends Flux<T> {
     if (!this.isInit) {
       this.isInit = true;
       this.onInit(this);
-      this.onSync(this);
+      // With a live subscription, on() has already synced (a second sync would be counted twice by scan)
+      if (!this.sourceOff) this.onSync(this);
     } else if (this.pull && !this.sourceOff) {
       // No live subscription to re-sync us: re-derive from source on every read.
       this.onSync(this);
@@ -384,6 +388,7 @@ export class Pipe<T = any, U = T> extends Flux<T> {
 
   set(next: NextState<T>, force?: boolean) {
     if (isFunction(next)) next = next(this.get());
+    this.isInit = true;
     super.set(next, force);
     this.onSet(next, this);
   }
@@ -392,13 +397,8 @@ export class Pipe<T = any, U = T> extends Flux<T> {
     const off = super.on(onValue, onError, isRepeat);
 
     if (!this.sourceOff) {
-      const listener = () => {
-        if (!this.isInit) {
-          this.isInit = true;
-          this.onInit(this);
-        }
-        this.onSync(this);
-      };
+      // No onInit here: it would emit immediately, bypassing debounce/throttle
+      const listener = () => this.onSync(this);
       this.sourceOff = isFunction(this.source) ? this.source(listener) : this.source.on(listener);
       // Re-sync in case source changed between get() and on()
       this.onSync(this);

@@ -56,8 +56,8 @@ class IoC {
    * Clear all instances or a specific instance
    */
   clear(clazz?: Class<any>): void {
-    const key = isString(clazz) ? clazz : (clazz as any).name;
-    if (key) {
+    if (clazz) {
+      const key = isString(clazz) ? clazz : clazz.name;
       delete this.instances[key];
       return;
     }

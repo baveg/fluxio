@@ -221,22 +221,19 @@ describe('req', () => {
     expect(fetch).toHaveBeenCalledTimes(2);
   });
 
-  it.fails(
-    'BUG req : échoue même si le nouvel essai après un 5xx réussit (ctx.error jamais remis à zéro)',
-    async () => {
-      vi.useFakeTimers();
-      const fetch = mockFetch(json({}, 503), json({ ok: 1 }));
-      const p = req(URL_, { fetch }).catch((e) => e);
-      await vi.advanceTimersByTimeAsync(20000);
-      expect(await p).toEqual({ ok: 1 });
-    },
-  );
+  it('réussit si le nouvel essai après un 5xx réussit', async () => {
+    vi.useFakeTimers();
+    const fetch = mockFetch(json({}, 503), json({ ok: 1 }));
+    const p = req(URL_, { fetch }).catch((e) => e);
+    await vi.advanceTimersByTimeAsync(20000);
+    expect(await p).toEqual({ ok: 1 });
+  });
 
   it('cast remplace la lecture de la réponse', async () => {
     expect(await req(URL_, { fetch: mockFetch(json(1)), cast: (ctx) => `s${ctx.status}` })).toBe('s200');
   });
 
-  it.fails('BUG req : cast est appelé deux fois avec fetch', async () => {
+  it('cast est appelé une seule fois', async () => {
     const cast = vi.fn(() => 1);
     await req(URL_, { fetch: mockFetch(json(1)), cast });
     expect(cast).toHaveBeenCalledTimes(1);

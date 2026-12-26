@@ -109,7 +109,7 @@ describe('Flux', () => {
     await expect(failed).rejects.toThrow('ko');
   });
 
-  it.fails('BUG wait(filter, true) : rejette au lieu de renvoyer la valeur courante', async () => {
+  it('wait(filter, true) renvoie la valeur courante', async () => {
     expect(await flux(1).wait(undefined, true)).toBe(1);
   });
 
@@ -187,11 +187,35 @@ describe('Pipe', () => {
     expect(values).toEqual([2]);
   });
 
-  it.fails('BUG debounce : sans get() préalable, le premier changement est émis sans délai (idem throttle)', () => {
+  it('debounce : le premier changement aussi est différé', () => {
     const f = flux(0);
     const { values } = collect(f.debounce(100));
     f.set(1);
     expect(values).toEqual([]);
+    vi.advanceTimersByTime(100);
+    expect(values).toEqual([1]);
+  });
+
+  it('debounce et throttle émettent la valeur initiale après abonnement', () => {
+    const debounced = collect(flux(5).debounce(100));
+    const throttled = collect(flux(5).throttle(100));
+    vi.advanceTimersByTime(100);
+    expect([debounced.values, throttled.values]).toEqual([[5], [5]]);
+  });
+
+  it('throttle : le premier changement est différé', () => {
+    const f = flux(0);
+    const { values } = collect(f.throttle(100));
+    f.set(1);
+    expect(values).toEqual([0]);
+    vi.advanceTimersByTime(100);
+    expect(values).toEqual([0, 1]);
+  });
+
+  it('scan : get() après on() n’accumule pas deux fois', () => {
+    const sum$ = flux(1).scan((acc, v) => acc + v, 0);
+    collect(sum$);
+    expect(sum$.get()).toBe(1);
   });
 
   it('delay', () => {
@@ -232,6 +256,10 @@ describe('Pipe', () => {
     emit();
     off();
     expect(values).toEqual([1, 2]);
+    expect(p$.get()).toBe(2);
+    expect(onInit).not.toHaveBeenCalled(); // déjà une valeur
+    const other$ = pipe<number>(flux(0), (p) => p.set(1), undefined, onInit);
+    expect([other$.get(), other$.get()]).toEqual([1, 1]);
     expect(onInit).toHaveBeenCalledTimes(1);
     expect(sourceOff).toHaveBeenCalledTimes(1);
   });

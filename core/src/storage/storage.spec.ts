@@ -95,14 +95,14 @@ describe('storage', () => {
     expect(jsonStorage('auth')).toBeUndefined();
   });
 
-  it.fails('BUG jsonStorage.keys : renvoie les clés avec le préfixe', async () => {
+  it('jsonStorage.keys renvoie les clés sans préfixe', async () => {
     vi.stubGlobal('localStorage', fakeLocalStorage());
     const s = jsonStorage('auth')!;
     await s.set('a', 1);
     expect(await s.keys()).toEqual(['a']);
   });
 
-  it.fails('BUG jsonStorage.clear : ne supprime rien (préfixe ajouté deux fois)', async () => {
+  it('jsonStorage.clear vide le stockage', async () => {
     const ls = fakeLocalStorage();
     vi.stubGlobal('localStorage', ls);
     const s = jsonStorage('auth')!;
@@ -111,7 +111,7 @@ describe('storage', () => {
     expect(ls.map.size).toBe(0);
   });
 
-  it.fails('BUG jsonStorage : un Blob enregistré est illisible (écrit base64, lu blob)', async () => {
+  it('jsonStorage relit un Blob enregistré', async () => {
     const ls = fakeLocalStorage();
     vi.stubGlobal('localStorage', ls);
     // Ce que set() écrit pour un Blob « hello »
@@ -125,7 +125,7 @@ describe('storage', () => {
     await expectStore(await dbStorage('db'));
   });
 
-  it.fails('BUG dbStorage.clear : transaction ouverte en lecture seule', async () => {
+  it('dbStorage.clear', async () => {
     vi.stubGlobal('indexedDB', fakeIndexedDB());
     const s = await dbStorage('db');
     await s.clear();

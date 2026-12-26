@@ -54,7 +54,7 @@ describe('number', () => {
     expect(n.invertBits(0b101, 4)).toBe(0b1010);
   });
 
-  it.fails('BUG invertBits : la longueur par défaut (32) renvoie toujours 0', () => {
+  it('invertBits : longueur par défaut de 32', () => {
     expect(n.countBits(n.invertBits(0))).toBe(32);
   });
 

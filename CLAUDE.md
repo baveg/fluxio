@@ -287,8 +287,8 @@ outil de remise à zéro, pas une étape du cycle de travail.
   `flux`, `storage` et `string` s'importent en cycle, et importer l'un d'eux en premier peut échouer
   (`getStorage is not a function`).
 - Pas de jsdom : `html.spec.ts` définit un DOM minimal, à compléter si un helper utilise une autre API.
-- Les tests **`it.fails('BUG …')`** décrivent le comportement attendu de bugs connus et non corrigés. Quand le
-  bug est corrigé, le test devient rouge : remplacer alors `it.fails` par `it`.
+- Bug connu mais pas encore corrigé : l'écrire en `it.fails('BUG …')` avec le comportement attendu. Le test devient
+  rouge une fois le bug corrigé : remplacer alors `it.fails` par `it`. Il n'y en a aucun au 2026-12-26.
 - Toute nouvelle fonction de `core/` s'accompagne d'un test dans le spec de son module.
 - Les autres fichiers de vérification sont des **scripts Node autonomes**, basés sur
   `node:assert` et non ramassés par un runner :

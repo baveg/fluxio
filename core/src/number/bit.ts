@@ -54,4 +54,6 @@ export const countBits = (bits: Bits, length: number = 32): number => {
   return count;
 };
 
-export const invertBits = (bits: Bits, length: number = 32): Bits => ~bits & ((1 << length) - 1);
+export const invertBits = (bits: Bits, length: number = 32): Bits =>
+  // 1 << 32 is 1: the 32-bit mask needs its own case
+  ~bits & (length >= 32 ? -1 : (1 << length) - 1);

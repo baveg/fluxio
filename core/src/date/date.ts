@@ -191,7 +191,8 @@ export const diffInMonths = (from: DateLike, to: DateLike): number => {
 
 /** Calculate days between two dates - diffInDays('2025-02-01', '2025-02-09') -> 8 */
 export const diffInDays = (from: DateLike, to: DateLike): number =>
-  floor((getTime(startOfDay(to)) - getTime(startOfDay(from))) / DAY);
+  // round and not floor: a day with a DST change lasts 23h or 25h
+  round((getTime(startOfDay(to)) - getTime(startOfDay(from))) / DAY);
 
 /** Calculate hours between two dates - diffInHours('2025-02-09T10:00Z', '2025-02-09T15:00Z') -> 5 */
 export const diffInHours = (from: DateLike, to: DateLike): number => floor((getTime(to) - getTime(from)) / HOUR);
@@ -407,9 +408,9 @@ export const isFuture = (d: DateLike): boolean => getTime(d) > serverTime();
 /** Clone a date - cloneDate('2025-02-09') -> Date object */
 export const cloneDate = (d: DateLike) => new Date(toDate(d));
 
-/** Update date - updateDate('2025-02-09', d => d.setDate(15)) -> 2025-02-15 */
+/** Update a copy of the date - updateDate('2025-02-09', d => d.setDate(15)) -> 2025-02-15 */
 export const updateDate = (d: DateLike, update: (date: Date) => void) => {
-  const date = toDate(d);
+  const date = cloneDate(d);
   update(date);
   return date;
 };
@@ -427,7 +428,7 @@ export const startOfWeek = (d?: DateLike, startDay = 1): Date =>
 
 /** Get end of week (Sunday 23:59) - endOfWeek('2025-02-09') -> 2025-02-09T23:59:59.999Z */
 export const endOfWeek = (d?: DateLike, startDay = 1): Date =>
-  addDay((d = startOfDay(d)), normalizeIndex(startDay + 6 - getWeekDay(d), 7));
+  updateDate(endOfDay(d), (d) => d.setDate(d.getDate() + normalizeIndex(startDay + 6 - getWeekDay(d), 7)));
 
 /** Get start of month (1st day 00:00) - startOfMonth('2025-02-15') -> 2025-02-01T00:00:00.000Z */
 export const startOfMonth = (d?: DateLike): Date => new Date(getYear((d = toDate(d))), getMonth(d), 1, 0, 0, 0, 0);
@@ -446,21 +447,14 @@ export const endOfYear = (d?: DateLike): Date => new Date(getYear(d), 11, 31, 23
 
 /** Get ISO 8601 week number (1-53) - getISOWeek('2025-02-09') -> 6 */
 export const getISOWeek = (d?: DateLike): number => {
-  const target = cloneDate(d);
-  const dayNr = getISODay(target) - 1; // 0=Monday, 6=Sunday
-  setMonthDay(target, getMonthDay(target) - dayNr + 3);
-  const firstThursday = getTime(target);
-  setMonth(target, 0);
-  setMonthDay(target, 1);
-  if (getWeekDay(target) !== 4) {
-    setMonthDay(target, 1 + ((4 - getWeekDay(target) + 7) % 7));
-  }
-  return 1 + Math.ceil((firstThursday - getTime(target)) / (7 * DAY));
+  const monday = startOfWeek(d);
+  // round: a DST change shifts the difference by one hour
+  return 1 + round((getTime(monday) - getTime(isoWeekToDate(1, getISOYear(monday)))) / WEEK);
 };
 
 /** Get ISO 8601 year, the one of the Thursday of the week - getISOYear('2027-01-01') -> 2026 (week 53) */
 export const getISOYear = (d?: DateLike): number =>
-  getYear(updateDate(cloneDate(d), (d) => d.setDate(d.getDate() + 4 - getISODay(d))));
+  getYear(updateDate(d, (d) => d.setDate(d.getDate() + 4 - getISODay(d))));
 
 /** Get Monday (00:00 local) of an ISO 8601 week, year is the ISO year - isoWeekToDate(6, 2025) -> 2025-02-03 */
 export const isoWeekToDate = (week: number, year: number = getYear(serverDate())): Date =>

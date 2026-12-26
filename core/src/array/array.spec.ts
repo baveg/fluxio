@@ -59,7 +59,7 @@ describe('array', () => {
     expect(setItemIndex(['a', 'b', 'c'], 'c', 0)).toEqual(['c', 'a', 'b']);
   });
 
-  it.fails('BUG setItemIndex : un élément absent ne doit rien déplacer', () => {
+  it('setItemIndex : un élément absent ne déplace rien', () => {
     expect(setItemIndex(['a', 'b', 'c'], 'z', 0)).toEqual(['a', 'b', 'c']);
   });
 

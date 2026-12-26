@@ -3,6 +3,7 @@ import { getKeys } from './getKeys';
 
 export const deepClone = <T>(obj: T): T => {
   if (typeof obj !== 'object' || obj === null) return obj;
+  if (obj instanceof Date) return new Date(obj) as T;
   let c: any;
   if (isArray(obj)) {
     c = [];

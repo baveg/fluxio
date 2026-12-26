@@ -77,7 +77,7 @@ describe('date', () => {
     expect(d.diffInMs(5, 12)).toBe(7);
   });
 
-  it.fails('BUG diffInDays : un jour manque au passage à l’heure d’été', () => {
+  it('diffInDays compte tous les jours au passage à l’heure d’été', () => {
     expect(d.diffInDays(day(2025, 3, 29), day(2025, 3, 31))).toBe(2);
   });
 
@@ -189,20 +189,28 @@ describe('date', () => {
     expect(d.startOfWeek(day(2025, 2, 12), 0)).toEqual(day(2025, 2, 9));
   });
 
-  it.fails('BUG endOfWeek : renvoie 00:00 au lieu de 23:59:59.999 (cf. sa JSDoc)', () => {
+  it('endOfWeek renvoie 23:59:59.999', () => {
     expect(d.endOfWeek(day(2025, 2, 12))).toEqual(new Date(2025, 1, 16, 23, 59, 59, 999));
   });
 
-  it.fails('BUG startOfDay modifie la date reçue', () => {
+  it('startOfDay ne modifie pas la date reçue', () => {
     const date = now();
     d.startOfDay(date);
     expect(date).toEqual(NOW);
   });
 
-  it.fails('BUG formatTime remet à minuit la date reçue', () => {
+  it('formatTime ne modifie pas la date reçue', () => {
     const date = now();
     d.formatTime(date);
     expect(date).toEqual(NOW);
+  });
+
+  it('getISOWeek, getISOYear et isoWeekToDate sont cohérents chaque jour, à toute heure', () => {
+    for (let i = 0; i < 366 * 12; i++) {
+      const date = new Date(2020, 0, 1 + i, i % 24);
+      const monday = d.isoWeekToDate(d.getISOWeek(date), d.getISOYear(date));
+      if (monday.getTime() !== d.startOfWeek(date).getTime()) expect.fail(String(date));
+    }
   });
 
   it('semaines ISO', () => {

@@ -99,8 +99,11 @@ export const req = (async <T>(uO: string | ReqOptions<T>, options?: ReqOptions<T
 
   await retry(async () => {
     try {
+      // Nouvel essai : ne garder ni l'erreur du précédent, ni ses en-têtes (vidés par reqXHR)
+      ctx.error = undefined;
+      ctx.headers = { ...headers };
       await request(ctx as any);
-      if (o.cast) ctx.data = await o.cast(ctx);
+      if (o.cast && !ctx.error) ctx.data = await o.cast(ctx);
       if (o.after) await o.after(ctx);
       if (!isBetween(ctx.status ?? 0, 200, 299)) throw ctx.status;
       if (ctx.error) throw ctx.error;

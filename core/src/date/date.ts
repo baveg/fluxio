@@ -457,6 +457,11 @@ export const getISOWeek = (d?: DateLike): number => {
   return 1 + Math.ceil((firstThursday - getTime(target)) / (7 * DAY));
 };
 
+/** Get Monday (00:00 local) of an ISO 8601 week, year is the ISO year - isoWeekToDate(6, 2025) -> 2025-02-03 */
+export const isoWeekToDate = (week: number, year: number = getYear(serverDate())): Date =>
+  // January 4th is always in ISO week 1
+  new Date(year, 0, 4 - getISODay(new Date(year, 0, 4)) + 1 + (week - 1) * 7);
+
 /** Format date as ISO 8601 - toDateISO('2025-02-09T15:04:05Z') -> "2025-02-09T15:04:05.000Z" */
 export const toDateISO = (d?: DateLike): string => toDate(d).toISOString();
 export const formatISO = toDateISO;

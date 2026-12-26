@@ -1,3 +1,4 @@
+export * from './abs';
 export * from './bit';
 export * from './clamp';
 export * from './distance';
@@ -6,4 +7,5 @@ export * from './max';
 export * from './min';
 export * from './rand';
 export * from './round';
+export * from './sign';
 export * from './vector';

@@ -14,6 +14,7 @@ export * from './getEventXY';
 export * from './getInputValue';
 export * from './getTargetEl';
 export * from './htmlToEl';
+export * from './onDragEvent';
 export * from './onEvent';
 export * from './overlay';
 export * from './responsive';

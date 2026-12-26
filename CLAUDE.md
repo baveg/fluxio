@@ -77,9 +77,9 @@ TypeScript vit dans `core/tsconfig.json` et `ui4/tsconfig.json`.
 - `tsconfig.json` : comme `core`, mais `rootDir: ".."` et
   `paths: { "@fluxio/core/*": ["../core/src/*"] }` — **seuls les sous-chemins** de `@fluxio/core`
   sont résolus, pas le barrel.
-- `src/global.d.ts` déclare les modules `*.css`. Six composants importent leur propre feuille
-  (`DataTable`, `Field`, `Modal`, `Portal`, `Progress`, `SelectInput`) : c'est le Vite du
-  consommateur qui la traite.
+- `src/global.d.ts` déclare les modules `*.css`. Sept composants importent leur propre feuille
+  (`DataTable`, `Field`, `FieldPad`, `Modal`, `Portal`, `Progress`, `SelectInput`) : c'est le
+  Vite du consommateur qui la traite.
 - `src/index.css` (`@tailwind utilities` + utilitaire `.center`) n'est importé par aucun
   consommateur.
 
@@ -101,9 +101,9 @@ TypeScript vit dans `core/tsconfig.json` et `ui4/tsconfig.json`.
 | `env/` | Lecture typée de `process.env` (fichier unique `env.ts`) | `envString`, `envInt`, `envFloat`, `envBoolean`, `envJson` |
 | `error/` | Classes d'erreurs et arrêt contrôlé | `die`, `NotImplemented` (`notImplemented`), `TimeoutError`, `TypeError` (`typeError`) — `Err` existe mais est **hors barrel** |
 | `flux/` | **Cœur réactif** | `Flux`, `flux`, `pipe`, `isFlux`, `fluxStored`, `fluxCombine`, `fluxDictionary`, `fluxEvent`, `fluxProp`, `fluxTimer`, `fluxUnion`, `fluxUndefined`, `findFlux` |
-| `html/` | Helpers DOM, événements et CSS-in-JS | `cls`, `createEl`, `setEl`, `onEvent`, `onClickOutside`, `onElMove`, `stopEvent`, `getInputValue`, `clipboard`, `overlay`, `Css`/`clsx` (`css.ts`), `style`, `responsive`, `clearBrowser`/`reloadBrowser` (`browser.ts`) — `getElBounds` existe mais est **hors barrel** |
+| `html/` | Helpers DOM, événements et CSS-in-JS | `cls`, `createEl`, `setEl`, `onEvent`, `onClickOutside`, `onElMove`, `onDragEvent` (glisser souris / tactile / stylet et molette : `start` / `move` / `end`, `x`/`y`/`z`, pointer events + capture), `stopEvent`, `getInputValue`, `clipboard`, `overlay`, `Css`/`clsx` (`css.ts`), `style`, `responsive`, `clearBrowser`/`reloadBrowser` (`browser.ts`) — `getElBounds` existe mais est **hors barrel** |
 | `logger/` | Logger à tags | `logger('tag')` (renvoie l'interface `Logger` : `d`/`i`/`w`/`e`), `log`, `setLog`, `logFun` |
-| `number/` | Nombres et vecteurs | `clamp`, `round`, `floor`, `rand`, `min`, `max`, `bit`, `distance`, `VECTOR2_ZERO`/`VECTOR4_ZERO`, `addVector` (`vector.ts`) |
+| `number/` | Nombres et vecteurs | `clamp`, `round`, `floor`, `rand`, `min`, `max`, `abs`, `sign`, `bit`, `distance`, `VECTOR2_ZERO`/`VECTOR4_ZERO`, `addVector` (`vector.ts`) |
 | `object/` | Objets et dictionnaires | `getPath`, `merge`, `deepClone`, `deepForEach`, `deepReplace`, `getChanges`, `isDeepEqual`, `getEntries`, `fromEntries`, `ioc`, `singleton`, `topCamelCase`/`deepCamelCase`/`topSnakeCase`/`deepSnakeCase` |
 | `req/` | **Client HTTP maison** (fetch + XHR, retry, cache, formData) | `req`, `reqFetch`, `reqXHR`, `reqBlob`, `reqCache`, `formData`, `ReqError`, `reqError` |
 | `storage/` | Stockage clé/valeur asynchrone (`DataStore`) avec replis | `getStorage`, `jsonStorage` (localStorage), `dbStorage` (IndexedDB), `ramStorage`, `setStorageProvider`, `DEFAULT_STORAGE_PROVIDER` |
@@ -163,9 +163,16 @@ Le type `Comp` (contenu ou composant Preact) n'est pas dans `core/types/` : il v
 ## `ui4/src/`
 
 - `components/` — exportés par le barrel : `Accordion`, `Anim`, `BackButton`, `Button`,
-  `Calendar`, `Carrousel`, `DataTable`, `ErrorToast`, `Field`, `Form`, `Grid`, `Iframe`, `Img`,
-  `Loading`, `Modal`, `PanZoom`, `Portal` (`openPortal`), `Progress`, `TabPanel`, `Toast`
-  (`showToast`), `Tooltip`, `Tr`, `UploadButton`, `Window`, plus `types`.
+  `Calendar`, `Carrousel`, `DataTable`, `ErrorToast`, `Field`, `FieldPad`, `Form`, `Grid`,
+  `Iframe`, `Img`, `Loading`, `Modal`, `PanZoom`, `Portal` (`openPortal`), `Progress`, `TabPanel`,
+  `Toast` (`showToast`), `Tooltip`, `Tr`, `UploadButton`, `Window`, plus `types`.
+- `Field` `int` / `float` + prop `number` (`true` ou `NumberOptions`, désactivé par défaut) : joystick
+  `FieldPad` (glisser vertical ou horizontal qui multiplie la valeur, plus vite en s'éloignant du point d'appui,
+  le point du joystick suivant le glisser ; molette ± 1 pas par cran ; clic = focus du champ), ↑ / ↓, bornes
+  `min` / `max`, sans delay. `FieldPad` écrit dans l'`<input>` voisin et émet `input`, comme une saisie.
+- `Field` `type="file"` (+ `accept`) : valeur `File | undefined` passée telle quelle (pas de conversion en texte,
+  sans delay), nom du fichier affiché, clic ou glisser-déposer pour importer, ✕ pour retirer. Avec `fluxStored`, le
+  `File` est gardé tel quel en IndexedDB.
 - `components/` — **hors barrel** : `SelectInput` (liste déroulante avec recherche, utilisée en
   interne par `Field`) et `Table` (`Table`, `TableHead`, `Row`, `Cell`…, importé nulle part).
   `components/index.ts` commence par une ligne commentée `// export * from './fields';`.

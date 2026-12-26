@@ -420,9 +420,10 @@ export const startOfDay = (d?: DateLike): Date => updateDate(d, (d) => d.setHour
 /** Get end of day (23:59:59.999) - endOfDay('2025-02-09T15:30Z') -> 2025-02-09T23:59:59.999Z */
 export const endOfDay = (d?: DateLike): Date => updateDate(d, (d) => d.setHours(23, 59, 59, 999));
 
-/** Get start of week (Monday 00:00) - startOfWeek('2025-02-09') -> 2025-02-03T00:00:00.000Z */
+/** Get start of week (Monday 00:00), a Monday returns itself - startOfWeek('2025-02-09') -> 2025-02-03T00:00:00.000Z */
 export const startOfWeek = (d?: DateLike, startDay = 1): Date =>
-  addDay((d = startOfDay(d)), normalizeIndex(startDay - getWeekDay(d), 7) - 7);
+  // setDate and not addDay: a week with a DST change is not 7 * 24h
+  updateDate(startOfDay(d), (d) => d.setDate(d.getDate() - normalizeIndex(getWeekDay(d) - startDay, 7)));
 
 /** Get end of week (Sunday 23:59) - endOfWeek('2025-02-09') -> 2025-02-09T23:59:59.999Z */
 export const endOfWeek = (d?: DateLike, startDay = 1): Date =>
@@ -456,6 +457,10 @@ export const getISOWeek = (d?: DateLike): number => {
   }
   return 1 + Math.ceil((firstThursday - getTime(target)) / (7 * DAY));
 };
+
+/** Get ISO 8601 year, the one of the Thursday of the week - getISOYear('2027-01-01') -> 2026 (week 53) */
+export const getISOYear = (d?: DateLike): number =>
+  getYear(updateDate(cloneDate(d), (d) => d.setDate(d.getDate() + 4 - getISODay(d))));
 
 /** Get Monday (00:00 local) of an ISO 8601 week, year is the ISO year - isoWeekToDate(6, 2025) -> 2025-02-03 */
 export const isoWeekToDate = (week: number, year: number = getYear(serverDate())): Date =>
